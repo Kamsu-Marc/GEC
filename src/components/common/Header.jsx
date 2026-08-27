@@ -105,19 +105,21 @@ export const Header = () => {
       <div className="context-bar">
         <div className="context-container">
           <div className="context-selector-group">
-            <div className="context-field">
-              <label htmlFor="header-site-select">🏢 Site :</label>
-              <select
-                id="header-site-select"
-                className="ctx-select"
-                value={activeSiteId}
-                onChange={(e) => setActiveSiteId(e.target.value)}
-              >
-                {sites.map(s => (
-                  <option key={s.id} value={s.id}>{s.nom}</option>
-                ))}
-              </select>
-            </div>
+            {activeRole !== 'pdg' && (
+  <div className="context-field">
+    <label htmlFor="header-site-select">🏢 Site :</label>
+    <select
+      id="header-site-select"
+      className="ctx-select"
+      value={activeSiteId}
+      onChange={(e) => setActiveSiteId(e.target.value)}
+    >
+      {sites.map(s => (
+        <option key={s.id} value={s.id}>{s.nom}</option>
+      ))}
+    </select>
+  </div>
+)}
 
             {userProfile ? (
               <div className="context-field" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8fafc', padding: '0.3rem 0.75rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>

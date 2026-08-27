@@ -1,4 +1,5 @@
-import React, { createContext, useState, useCallback } from 'react';
+import React, { createContext, useState, useCallback, useEffect } from 'react';
+import { supabase } from '../config/supabaseClient';
 
 export const DataContext = createContext(null);
 
@@ -31,25 +32,25 @@ const INITIAL_TYPES_COURRIER = [
 ];
 
 const INITIAL_RESPONSABLES = [
-  { id: 'resp-1', nom: 'Thomas Dupont', siteId: 'paris', serviceId: 'rh-paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'resp-2', nom: 'Julie Moreau', siteId: 'paris', serviceId: 'rh-paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'resp-3', nom: 'Marc Vasseur', siteId: 'paris', serviceId: 'fin-paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'resp-4', nom: 'Sarah Cohen', siteId: 'paris', serviceId: 'it-paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'resp-5', nom: 'Antoine Bernard', siteId: 'lyon', serviceId: 'rh-lyon', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'resp-6', nom: 'Élodie Petit', siteId: 'marseille', serviceId: 'tech-marseille', actif: true, dateDesactivation: null, historique: [] }
+  { id: 'resp-1', nom: 'Thomas Dupont', roleKey: 'responsable', siteId: 'paris', serviceId: 'rh-paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'resp-2', nom: 'Julie Moreau', roleKey: 'responsable', siteId: 'paris', serviceId: 'rh-paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'resp-3', nom: 'Marc Vasseur', roleKey: 'responsable', siteId: 'paris', serviceId: 'fin-paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'resp-4', nom: 'Sarah Cohen', roleKey: 'responsable', siteId: 'paris', serviceId: 'it-paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'resp-5', nom: 'Antoine Bernard', roleKey: 'responsable', siteId: 'lyon', serviceId: 'rh-lyon', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'resp-6', nom: 'Élodie Petit', roleKey: 'responsable', siteId: 'marseille', serviceId: 'tech-marseille', actif: true, dateDesactivation: null, historique: [] }
 ];
 
 const INITIAL_AGENTS = [
-  { id: 'agent-1', nom: 'Sophie Martin', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'agent-2', nom: 'Lucas Bernard', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'agent-3', nom: 'Amélie Petit', siteId: 'lyon', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'agent-4', nom: 'Julien Moreau', siteId: 'marseille', actif: true, dateDesactivation: null, historique: [] }
+  { id: 'agent-1', nom: 'Sophie Martin', roleKey: 'agent', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'agent-2', nom: 'Lucas Bernard', roleKey: 'agent', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'agent-3', nom: 'Amélie Petit', roleKey: 'agent', siteId: 'lyon', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'agent-4', nom: 'Julien Moreau', roleKey: 'agent', siteId: 'marseille', actif: true, dateDesactivation: null, historique: [] }
 ];
 
 const INITIAL_RAF_LIST = [
-  { id: 'raf-1', nom: 'Nadia Benali', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'raf-2', nom: 'Karim Mansouri', siteId: 'lyon', actif: true, dateDesactivation: null, historique: [] },
-  { id: 'raf-3', nom: 'Valérie Dupont', siteId: 'marseille', actif: true, dateDesactivation: null, historique: [] }
+  { id: 'raf-1', nom: 'Nadia Benali', roleKey: 'raf', siteId: 'paris', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'raf-2', nom: 'Karim Mansouri', roleKey: 'raf', siteId: 'lyon', actif: true, dateDesactivation: null, historique: [] },
+  { id: 'raf-3', nom: 'Valérie Dupont', roleKey: 'raf', siteId: 'marseille', actif: true, dateDesactivation: null, historique: [] }
 ];
 
 const now = new Date();
@@ -187,7 +188,7 @@ const INITIAL_COURRIERS = [
 ];
 
 export const DataProvider = ({ children }) => {
-  const [sites] = useState(INITIAL_SITES);
+  const [sites, setSites] = useState(INITIAL_SITES);
   const [services, setServices] = useState(INITIAL_SERVICES);
   const [typesCourrier, setTypesCourrier] = useState(INITIAL_TYPES_COURRIER);
   const [responsables, setResponsables] = useState(INITIAL_RESPONSABLES);
@@ -206,9 +207,148 @@ export const DataProvider = ({ children }) => {
     }, 4500);
   }, []);
 
+  // Fetch functions from Supabase
+  const fetchServices = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.from('services').select('*');
+      if (error) {
+        console.warn('[DataContext] Notice chargement services Supabase:', error.message);
+        return;
+      }
+      if (data && data.length > 0) {
+        const mappedServices = data.map(s => ({
+          id: s.id,
+          siteId: s.site_id || s.siteId,
+          nom: s.nom,
+          actif: s.actif ?? true,
+          dateDesactivation: s.date_desactivation || s.dateDesactivation || null,
+          historique: s.historique || []
+        }));
+        setServices(mappedServices);
+      }
+    } catch (err) {
+      console.error('[DataContext] Erreur services Supabase:', err);
+    }
+  }, []);
+
+  const fetchUtilisateurs = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.from('utilisateurs').select('*');
+      if (error) {
+        console.warn('[DataContext] Notice chargement utilisateurs Supabase:', error.message);
+        return;
+      }
+      if (data && data.length > 0) {
+        const mappedUsers = data.map(u => ({
+          id: u.id,
+          nom: u.nom,
+          roleKey: u.role,
+          siteId: u.site_id || u.siteId,
+          serviceId: u.service_id || u.serviceId,
+          actif: u.actif ?? true,
+          dateDesactivation: u.date_desactivation || u.dateDesactivation || null,
+          historique: u.historique || [],
+          auth_user_id: u.auth_user_id
+        }));
+
+        setAgents(mappedUsers.filter(u => u.roleKey === 'agent'));
+        setResponsables(mappedUsers.filter(u => u.roleKey === 'responsable'));
+        setRafs(mappedUsers.filter(u => u.roleKey === 'raf'));
+      }
+    } catch (err) {
+      console.error('[DataContext] Erreur utilisateurs Supabase:', err);
+    }
+  }, []);
+
+  const fetchCourriers = useCallback(async () => {
+    try {
+      const { data: courriersData, error: courriersError } = await supabase.from('courriers').select('*');
+      if (courriersError) {
+        console.warn('[DataContext] Notice chargement courriers Supabase:', courriersError.message);
+        return;
+      }
+
+      let servicesMap = {};
+      try {
+        const { data: csData } = await supabase.from('courrier_services').select('*');
+        if (csData) {
+          csData.forEach(item => {
+            if (!servicesMap[item.courrier_id]) servicesMap[item.courrier_id] = [];
+            servicesMap[item.courrier_id].push(item.service_id);
+          });
+        }
+      } catch (csErr) {
+        console.warn('[DataContext] Impossible de lire courrier_services:', csErr);
+      }
+
+      if (courriersData && courriersData.length > 0) {
+        const mappedCourriers = courriersData.map(c => ({
+          id: c.id,
+          cotation: c.cotation || '',
+          statut: c.statut === 'recu' ? 'reçu' : c.statut === 'distribue' ? 'distribué' : (c.statut || 'reçu'),
+          agentId: c.agent_id || c.agentId,
+          agentNom: c.agent_nom || c.agentNom,
+          dateReception: c.date_reception || c.dateReception || c.created_at,
+          dechargeParId: c.decharge_par_id || c.dechargeParId || null,
+          dechargeParNom: c.decharge_par_nom || c.dechargeParNom || null,
+          dateDecharge: c.date_distribution || c.dateDecharge || null,
+          estDecharge: c.statut === 'distribue' || c.statut === 'distribué' || !!c.decharge_par_id,
+          expediteur: c.expediteur || 'Expéditeur',
+          type: c.type || 'administratif',
+          commentaire: c.commentaire || '',
+          fichier: c.fichier || null,
+          siteId: c.site_id || c.siteId || null,
+          serviceIds: servicesMap[c.id] || c.serviceIds || c.service_ids || []
+        }));
+        setCourriers(mappedCourriers);
+      }
+    } catch (err) {
+      console.error('[DataContext] Erreur courriers Supabase:', err);
+    }
+  }, []);
+
+  const fetchSites = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.from('sites').select('*');
+      if (error) {
+        console.warn('[DataContext] Notice chargement sites Supabase:', error.message);
+        return;
+      }
+      if (data && data.length > 0) {
+        const mappedSites = data.map(s => ({
+          id: s.id,
+          nom: s.nom,
+          codeCourt: s.code_court,
+          adresse: s.adresse
+        }));
+        setSites(mappedSites);
+      }
+    } catch (err) {
+      console.error('[DataContext] Erreur sites Supabase:', err);
+    }
+  }, []);
+
+  const refetchAll = useCallback(async () => {
+    await Promise.all([
+      fetchSites(),
+      fetchServices(),
+      fetchUtilisateurs(),
+      fetchCourriers()
+    ]);
+  }, [fetchSites, fetchServices, fetchUtilisateurs, fetchCourriers]);
+
+  // Initial load on mount
+  useEffect(() => {
+    fetchSites();
+    fetchServices();
+    fetchUtilisateurs();
+    fetchCourriers();
+  }, [fetchSites, fetchServices, fetchUtilisateurs, fetchCourriers]);
+
   return (
     <DataContext.Provider value={{
       sites,
+      setSites,
       services,
       setServices,
       typesCourrier,
@@ -222,7 +362,12 @@ export const DataProvider = ({ children }) => {
       courriers,
       setCourriers,
       toasts,
-      showToast
+      showToast,
+      fetchServices,
+      fetchUtilisateurs,
+      fetchCourriers,
+      fetchSites,
+      refetchAll
     }}>
       {children}
     </DataContext.Provider>

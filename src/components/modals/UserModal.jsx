@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { DataContext } from '../../context/DataContext';
 import { AuthContext } from '../../context/AuthContext';
+import { supabase } from '../../config/supabaseClient';
 
 export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
-  const { sites, services, agents, setAgents, responsables, setResponsables, rafs, setRafs, showToast } = useContext(DataContext);
+  const { sites, services, agents, setAgents, responsables, setResponsables, rafs, setRafs, fetchUtilisateurs, showToast } = useContext(DataContext);
   const { activeSiteId, getCurrentSessionOperator } = useContext(AuthContext);
 
   const [role, setRole] = useState('agent');
@@ -29,7 +30,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
 
   const activeSiteServices = services.filter(s => s.siteId === siteId && s.actif !== false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const operator = getCurrentSessionOperator();
     if (!operator) {
@@ -49,60 +50,60 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
 
     const now = new Date().toISOString();
 
-    if (editUserData) {
-      // Édition
-      const userId = editUserData.id;
-      const originalRole = editUserData.roleKey;
+    try {
+      if (editUserData) {
+        // Édition dans Supabase
+        const userId = editUserData.id;
+        const { error } = await supabase
+          .from('utilisateurs')
+          .update({
+            nom: nom.trim(),
+            role: role,
+            site_id: (role === 'pdg') ? null : siteId,
+            service_id: (role === 'responsable') ? serviceId : null,
+            historique: [
+              { action: 'modification', date: now, parId: operator.id, parNom: operator.nom },
+              ...(editUserData.historique || [])
+            ]
+          })
+          .eq('id', userId);
 
-      if (originalRole === 'agent') setAgents(prev => prev.filter(a => a.id !== userId));
-      else if (originalRole === 'responsable') setResponsables(prev => prev.filter(r => r.id !== userId));
-      else if (originalRole === 'raf') setRafs(prev => prev.filter(r => r.id !== userId));
+        if (error) {
+          console.warn('[UserModal] Notice Supabase update user:', error.message);
+        }
+      } else {
+        // Création dans Supabase
+        const { error } = await supabase
+          .from('utilisateurs')
+          .insert([
+            {
+              nom: nom.trim(),
+              role: role,
+              site_id: (role === 'pdg') ? null : siteId,
+              service_id: (role === 'responsable') ? serviceId : null,
+              actif: true,
+              historique: [
+                { action: 'creation', date: now, parId: operator.id, parNom: operator.nom }
+              ]
+            }
+          ]);
 
-      const updatedUser = {
-        id: userId,
-        nom: nom.trim(),
-        siteId,
-        serviceId: role === 'responsable' ? serviceId : null,
-        actif: editUserData.actif !== false,
-        dateDesactivation: editUserData.dateDesactivation || null,
-        historique: [
-          { action: 'modification', date: now, parId: operator.id, parNom: operator.nom },
-          ...(editUserData.historique || [])
-        ]
-      };
+        if (error) {
+          console.warn('[UserModal] Notice Supabase insert user:', error.message);
+        }
+      }
 
-      if (role === 'agent') setAgents(prev => [...prev, updatedUser]);
-      else if (role === 'responsable') setResponsables(prev => [...prev, updatedUser]);
-      else if (role === 'raf') setRafs(prev => [...prev, updatedUser]);
+      // Re-fetch depuis Supabase pour garantir que l'état correspond à la base
+      if (fetchUtilisateurs) {
+        await fetchUtilisateurs();
+      }
 
-      showToast(`Compte de "${nom.trim()}" mis à jour par ${operator.nom}.`, '✏️');
-    } else {
-      // Création
-      let newId = '';
-      if (role === 'agent') newId = `agent-${agents.length + 10}`;
-      else if (role === 'responsable') newId = `resp-${responsables.length + 10}`;
-      else if (role === 'raf') newId = `raf-${rafs.length + 10}`;
-
-      const newUser = {
-        id: newId,
-        nom: nom.trim(),
-        siteId,
-        serviceId: role === 'responsable' ? serviceId : null,
-        actif: true,
-        dateDesactivation: null,
-        historique: [
-          { action: 'creation', date: now, parId: operator.id, parNom: operator.nom }
-        ]
-      };
-
-      if (role === 'agent') setAgents(prev => [...prev, newUser]);
-      else if (role === 'responsable') setResponsables(prev => [...prev, newUser]);
-      else if (role === 'raf') setRafs(prev => [...prev, newUser]);
-
-      showToast(`Compte "${nom.trim()}" créé avec succès par ${operator.nom}.`, '👤');
+      showToast(editUserData ? `Compte de "${nom.trim()}" mis à jour par ${operator.nom}.` : `Compte "${nom.trim()}" créé avec succès par ${operator.nom}.`, editUserData ? '✏️' : '👤');
+      onClose();
+    } catch (err) {
+      console.error('[UserModal] Erreur sauvegarde utilisateur:', err);
+      showToast(`Erreur lors de la sauvegarde du compte : ${err.message || 'Erreur inconnue'}`, '❌');
     }
-
-    onClose();
   };
 
   return (

@@ -1,16 +1,17 @@
 import { useContext, useCallback } from 'react';
 import { DataContext } from '../context/DataContext';
 import { useAuth } from './useAuth';
+import { supabase } from '../config/supabaseClient';
 
 export function useUsers() {
-  const { agents, setAgents, responsables, setResponsables, rafs, setRafs, showToast } = useContext(DataContext);
+  const { agents, setAgents, responsables, setResponsables, rafs, setRafs, fetchUtilisateurs, showToast } = useContext(DataContext);
   const { getCurrentSessionOperator, activeAgentId, setActiveAgentId, activeResponsableId, setActiveResponsableId, activeRafId, setActiveRafId } = useAuth();
 
   const getAgent = useCallback((id) => agents.find(a => a.id === id), [agents]);
   const getResponsable = useCallback((id) => responsables.find(r => r.id === id), [responsables]);
   const getRaf = useCallback((id) => rafs.find(r => r.id === id), [rafs]);
 
-  const softDeleteUser = useCallback((userId, role) => {
+  const softDeleteUser = useCallback(async (userId, role) => {
     const operator = getCurrentSessionOperator();
     if (!operator) {
       showToast('Action impossible : Vous devez être connecté avec un profil RAF ou PDG actif pour modifier le statut du personnel.', '🚫');
@@ -31,6 +32,19 @@ export function useUsers() {
       parId: operator.id,
       parNom: operator.nom
     };
+
+    try {
+      await supabase
+        .from('utilisateurs')
+        .update({
+          actif: false,
+          date_desactivation: now,
+          historique: [historyEntry, ...(u.historique || [])]
+        })
+        .eq('id', userId);
+    } catch (err) {
+      console.warn('[useUsers] Notice update desactivation Supabase:', err);
+    }
 
     if (role === 'agent') {
       setAgents(prev => prev.map(a => a.id === userId ? {
@@ -58,11 +72,15 @@ export function useUsers() {
       if (activeRafId === userId) setActiveRafId(null);
     }
 
-    showToast(`Compte de "${u.nom}" désactivé par ${operator.nom}. Mode déconnecté activé.`, '🔒');
-    return true;
-  }, [getCurrentSessionOperator, getAgent, getResponsable, getRaf, setAgents, setResponsables, setRafs, activeAgentId, setActiveAgentId, activeResponsableId, setActiveResponsableId, activeRafId, setActiveRafId, showToast]);
+    if (fetchUtilisateurs) {
+      await fetchUtilisateurs();
+    }
 
-  const reactivateUser = useCallback((userId, role) => {
+    showToast(`Compte de "${u.nom}" désactivé par ${operator.nom}.`, '🔒');
+    return true;
+  }, [getCurrentSessionOperator, getAgent, getResponsable, getRaf, setAgents, setResponsables, setRafs, activeAgentId, setActiveAgentId, activeResponsableId, setActiveResponsableId, activeRafId, setActiveRafId, fetchUtilisateurs, showToast]);
+
+  const reactivateUser = useCallback(async (userId, role) => {
     const operator = getCurrentSessionOperator();
     if (!operator) {
       showToast('Action impossible : Vous devez être connecté avec un profil RAF ou PDG actif pour modifier le statut du personnel.', '🚫');
@@ -83,6 +101,19 @@ export function useUsers() {
       parId: operator.id,
       parNom: operator.nom
     };
+
+    try {
+      await supabase
+        .from('utilisateurs')
+        .update({
+          actif: true,
+          date_desactivation: null,
+          historique: [historyEntry, ...(u.historique || [])]
+        })
+        .eq('id', userId);
+    } catch (err) {
+      console.warn('[useUsers] Notice update reactivation Supabase:', err);
+    }
 
     if (role === 'agent') {
       setAgents(prev => prev.map(a => a.id === userId ? {
@@ -107,9 +138,13 @@ export function useUsers() {
       } : rf));
     }
 
-    showToast(`Compte de "${u.nom}" réactivé par ${operator.nom}. (Connexion manuelle requise)`, '✅');
+    if (fetchUtilisateurs) {
+      await fetchUtilisateurs();
+    }
+
+    showToast(`Compte de "${u.nom}" réactivé par ${operator.nom}.`, '✅');
     return true;
-  }, [getCurrentSessionOperator, getAgent, getResponsable, getRaf, setAgents, setResponsables, setRafs, showToast]);
+  }, [getCurrentSessionOperator, getAgent, getResponsable, getRaf, setAgents, setResponsables, setRafs, fetchUtilisateurs, showToast]);
 
   return {
     agents,

@@ -5,6 +5,7 @@ export function LoginView() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -97,28 +98,48 @@ export function LoginView() {
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label htmlFor="login-password" style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', color: '#334155', marginBottom: '0.5rem' }}>
-              Mot de passe
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              className="form-control"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isSubmitting}
-              required
-              style={{
-                width: '100%',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.95rem',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
+  <label htmlFor="login-password" style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', color: '#334155', marginBottom: '0.5rem' }}>
+    Mot de passe
+  </label>
+  <div style={{ position: 'relative' }}>
+    <input
+      id="login-password"
+      type={showPassword ? 'text' : 'password'}
+      className="form-control"
+      placeholder="••••••••"
+      value={password}
+      onChange={(e) => setPassword(e.target.value)}
+      disabled={isSubmitting}
+      required
+      style={{
+        width: '100%',
+        padding: '0.75rem 2.75rem 0.75rem 1rem',
+        borderRadius: '8px',
+        border: '1px solid #cbd5e1',
+        fontSize: '0.95rem',
+        boxSizing: 'border-box'
+      }}
+    />
+    <button
+      type="button"
+      onClick={() => setShowPassword(!showPassword)}
+      style={{
+        position: 'absolute',
+        right: '0.75rem',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        background: 'none',
+        border: 'none',
+        cursor: 'pointer',
+        fontSize: '1.1rem',
+        color: '#64748b'
+      }}
+      title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+    >
+      {showPassword ? '🙈' : '👁️'}
+    </button>
+  </div>
+</div>
 
           {/* Error Banner */}
           {errorMsg && (

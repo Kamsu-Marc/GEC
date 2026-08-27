@@ -1,9 +1,10 @@
 import { useContext, useCallback } from 'react';
 import { DataContext } from '../context/DataContext';
 import { useAuth } from './useAuth';
+import { supabase } from '../config/supabaseClient';
 
 export function useServices() {
-  const { services, setServices, sites, responsables, setResponsables, courriers, setCourriers, showToast } = useContext(DataContext);
+  const { services, setServices, sites, responsables, setResponsables, courriers, setCourriers, fetchServices, showToast } = useContext(DataContext);
   const { getCurrentSessionOperator } = useAuth();
 
   const getService = useCallback((id) => services.find(s => s.id === id), [services]);
@@ -95,9 +96,18 @@ export function useServices() {
   }, [getCurrentSessionOperator, getService, getSite, getTargetSiteIdsFromScope, services, courriers, responsables, showToast]);
 
   // Exécute la désactivation sans réaffectation (sites directs)
-  const executeDirectDeactivation = useCallback((directSites, operator) => {
+  const executeDirectDeactivation = useCallback(async (directSites, operator) => {
     const now = new Date().toISOString();
     const deactivatedServiceIds = directSites.map(ds => ds.serviceId);
+
+    try {
+      await supabase
+        .from('services')
+        .update({ actif: false, date_desactivation: now })
+        .in('id', deactivatedServiceIds);
+    } catch (err) {
+      console.warn('[useServices] Notice Supabase desactivation direct:', err);
+    }
 
     setServices(prev => prev.map(s => {
       if (deactivatedServiceIds.includes(s.id)) {
@@ -113,10 +123,14 @@ export function useServices() {
       }
       return s;
     }));
-  }, [setServices]);
+
+    if (fetchServices) {
+      await fetchServices();
+    }
+  }, [setServices, fetchServices]);
 
   // Exécute la désactivation avec réaffectation
-  const executeReallocationAndDeactivation = useCallback((reallocSelections, directSites, operator) => {
+  const executeReallocationAndDeactivation = useCallback(async (reallocSelections, directSites, operator) => {
     const now = new Date().toISOString();
 
     // 1. Réaffecter les courriers et responsables par site
@@ -145,6 +159,15 @@ export function useServices() {
       ...reallocSelections.map(rs => rs.oldServiceId)
     ];
 
+    try {
+      await supabase
+        .from('services')
+        .update({ actif: false, date_desactivation: now })
+        .in('id', allServicesToDeactivate);
+    } catch (err) {
+      console.warn('[useServices] Notice Supabase desactivation realloc:', err);
+    }
+
     setServices(prev => prev.map(s => {
       if (allServicesToDeactivate.includes(s.id)) {
         return {
@@ -159,7 +182,11 @@ export function useServices() {
       }
       return s;
     }));
-  }, [setCourriers, setResponsables, setServices]);
+
+    if (fetchServices) {
+      await fetchServices();
+    }
+  }, [setCourriers, setResponsables, setServices, fetchServices]);
 
   return {
     services,

@@ -53,13 +53,7 @@ export const RafView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteServi
           <p className="view-subtitle">Gestion du personnel du site, création de services et désactivation sécurisée avec soft-delete.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onOpenUserModal(null)}
-          >
-            ➕ Ajouter un Utilisateur
-          </button>
+          
           <button
             type="button"
             className="btn btn-secondary"

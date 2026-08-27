@@ -4,7 +4,7 @@ import { AuthContext } from '../../context/AuthContext';
 import { supabase } from '../../config/supabaseClient';
 
 export const CreateServiceModal = ({ isOpen, onClose }) => {
-  const { setServices, showToast } = useContext(DataContext);
+  const { setServices, fetchServices, showToast } = useContext(DataContext);
   const { activeSiteId, sites, getCurrentSessionOperator } = useContext(AuthContext);
 
   const [nom, setNom] = useState('');
@@ -72,8 +72,13 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
         ]
       };
 
-      // Succès confirmé : mise à jour de l'état local et fermeture de la modal
-      setServices(prev => [...prev, newService]);
+      // Real re-fetch from Supabase to guarantee state matches DB reality
+      if (fetchServices) {
+        await fetchServices();
+      } else {
+        setServices(prev => [...prev, newService]);
+      }
+
       showToast(`Service « ${newService.nom} » créé avec succès.`, '🏢');
       onClose();
     } catch (err) {

@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { DataContext } from '../context/DataContext';
 import { useCourriers } from '../hooks/useCourriers';
@@ -15,6 +15,7 @@ export const AgentView = () => {
   const [cotation, setCotation] = useState('');
   const [commentaire, setCommentaire] = useState('');
   const [fichier, setFichier] = useState('');
+  const fileInputRef = useRef(null);
 
   // Filter state
   const [statusFilter, setStatusFilter] = useState('all');
@@ -77,7 +78,11 @@ export const AgentView = () => {
     setType('administratif');
     setCotation('');
     setCommentaire('');
-    setFichier('');
+    setFichier(null);
+if (fileInputRef.current) {
+  fileInputRef.current.value = '';
+}
+    
   };
 
   function formatDateShort(isoString) {
@@ -193,15 +198,15 @@ export const AgentView = () => {
               </div>
 
               <div className="form-group">
-                <label>Numérisation (Optionnel)</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={fichier}
-                  onChange={(e) => setFichier(e.target.value)}
-                  placeholder="Nom du fichier joint (ex: document.pdf)"
-                />
-              </div>
+  <label>Numérisation (Optionnel)</label>
+  <input
+    type="file"
+    ref={fileInputRef}
+    className="form-control"
+    onChange={(e) => setFichier(e.target.files[0] || null)}
+    accept=".pdf,.jpg,.jpeg,.png"
+  />
+</div>
 
               <button type="submit" className="btn btn-primary btn-full">
                 📩 Enregistrer le Courrier

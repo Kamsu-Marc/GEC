@@ -1,8 +1,31 @@
-# Supabase
-.branches
-.temp
+# Dependencies
+node_modules
 
-# dotenvx
+# Build output
+dist
+
+# Supabase
+Supabase/.branches
+Supabase/.temp
+
+# Environment variables
+.env
+.env.keys
+.env.local
+.env.*.local# Dependencies
+node_modules
+
+# Build output
+dist
+
+# Supabase
+Supabase/.branches
+Supabase/.temp
+Supabase/supabase/.branches
+Supabase/supabase/.temp
+
+# Environment variables
+.env
 .env.keys
 .env.local
 .env.*.local

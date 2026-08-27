@@ -9,6 +9,7 @@ import { ResponsableView } from './views/ResponsableView';
 import { RafView } from './views/RafView';
 import { PdgView } from './views/PdgView';
 import { LoginView } from './views/LoginView';
+import { ChangePasswordView } from './views/ChangePasswordView';
 import { UserModal } from './components/modals/UserModal';
 import { HistoryModal } from './components/modals/HistoryModal';
 import { DeleteServiceScopeModal } from './components/modals/DeleteServiceScopeModal';
@@ -174,6 +175,10 @@ function AppContentWrapper() {
 
   if (!session || !userProfile) {
     return <LoginView />;
+  }
+
+    if (userProfile.must_change_password) {
+    return <ChangePasswordView />;
   }
 
   return <MainAppContent />;
