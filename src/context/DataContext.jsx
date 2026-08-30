@@ -194,6 +194,8 @@ export const DataProvider = ({ children }) => {
   const [responsables, setResponsables] = useState(INITIAL_RESPONSABLES);
   const [agents, setAgents] = useState(INITIAL_AGENTS);
   const [rafs, setRafs] = useState(INITIAL_RAF_LIST);
+    const [pdgs, setPdgs] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [courriers, setCourriers] = useState(INITIAL_COURRIERS);
 
   // Toast state
@@ -254,6 +256,8 @@ export const DataProvider = ({ children }) => {
         setAgents(mappedUsers.filter(u => u.roleKey === 'agent'));
         setResponsables(mappedUsers.filter(u => u.roleKey === 'responsable'));
         setRafs(mappedUsers.filter(u => u.roleKey === 'raf'));
+                setPdgs(mappedUsers.filter(u => u.roleKey === 'pdg'));
+        setAdmins(mappedUsers.filter(u => u.roleKey === 'admin'));
       }
     } catch (err) {
       console.error('[DataContext] Erreur utilisateurs Supabase:', err);
@@ -293,6 +297,7 @@ export const DataProvider = ({ children }) => {
           dechargeParNom: c.decharge_par_nom || c.dechargeParNom || null,
           dateDecharge: c.date_distribution || c.dateDecharge || null,
           estDecharge: c.statut === 'distribue' || c.statut === 'distribué' || !!c.decharge_par_id,
+                    objet: c.objet || '',
           expediteur: c.expediteur || 'Expéditeur',
           type: c.type || 'administratif',
           commentaire: c.commentaire || '',
@@ -359,6 +364,10 @@ export const DataProvider = ({ children }) => {
       setAgents,
       rafs,
       setRafs,
+            pdgs,
+      setPdgs,
+      admins,
+      setAdmins,
       courriers,
       setCourriers,
       toasts,

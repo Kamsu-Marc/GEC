@@ -8,6 +8,7 @@ import { AgentView } from './views/AgentView';
 import { ResponsableView } from './views/ResponsableView';
 import { RafView } from './views/RafView';
 import { PdgView } from './views/PdgView';
+import { AdminView } from './views/AdminView';
 import { LoginView } from './views/LoginView';
 import { ChangePasswordView } from './views/ChangePasswordView';
 import { UserModal } from './components/modals/UserModal';
@@ -15,6 +16,7 @@ import { HistoryModal } from './components/modals/HistoryModal';
 import { DeleteServiceScopeModal } from './components/modals/DeleteServiceScopeModal';
 import { ReallocationModal } from './components/modals/ReallocationModal';
 import { CreateServiceModal } from './components/modals/CreateServiceModal';
+import { CreateSiteModal } from './components/modals/CreateSiteModal';
 import { useServices } from './hooks/useServices';
 import { useAuth } from './hooks/useAuth';
 
@@ -36,6 +38,9 @@ function MainAppContent() {
 
   // Service Creation Modal State
   const [isCreateServiceModalOpen, setIsCreateServiceModalOpen] = useState(false);
+
+  // Site Creation Modal State
+  const [isCreateSiteModalOpen, setIsCreateSiteModalOpen] = useState(false);
 
   // Service Scope Deletion State
   const [isDeleteScopeModalOpen, setIsDeleteScopeModalOpen] = useState(false);
@@ -59,6 +64,10 @@ function MainAppContent() {
 
   const handleOpenCreateServiceModal = () => {
     setIsCreateServiceModalOpen(true);
+  };
+
+  const handleOpenCreateSiteModal = () => {
+    setIsCreateSiteModalOpen(true);
   };
 
   const handleOpenDeleteServiceModal = (service) => {
@@ -105,15 +114,17 @@ function MainAppContent() {
       <main className="main-content">
         {activeRole === 'agent' && <AgentView />}
         {activeRole === 'responsable' && <ResponsableView />}
-        {activeRole === 'raf' && (
-          <RafView
+        {activeRole === 'raf' && <RafView />}
+        {activeRole === 'pdg' && <PdgView />}
+        {activeRole === 'admin' && (
+          <AdminView
             onOpenUserModal={handleOpenUserModal}
             onOpenHistoryModal={handleOpenHistoryModal}
             onOpenDeleteServiceModal={handleOpenDeleteServiceModal}
             onOpenServiceModal={handleOpenCreateServiceModal}
+            onOpenSiteModal={handleOpenCreateSiteModal}
           />
         )}
-        {activeRole === 'pdg' && <PdgView />}
       </main>
 
       {/* Modals */}
@@ -126,6 +137,11 @@ function MainAppContent() {
       <CreateServiceModal
         isOpen={isCreateServiceModalOpen}
         onClose={() => setIsCreateServiceModalOpen(false)}
+      />
+
+      <CreateSiteModal
+        isOpen={isCreateSiteModalOpen}
+        onClose={() => setIsCreateSiteModalOpen(false)}
       />
 
       <HistoryModal
@@ -177,7 +193,7 @@ function AppContentWrapper() {
     return <LoginView />;
   }
 
-    if (userProfile.must_change_password) {
+  if (userProfile.must_change_password) {
     return <ChangePasswordView />;
   }
 

@@ -4,37 +4,46 @@ import { AuthContext } from '../../context/AuthContext';
 import { supabase } from '../../config/supabaseClient';
 
 export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
-  const { sites, services, agents, setAgents, responsables, setResponsables, rafs, setRafs, fetchUtilisateurs, showToast } = useContext(DataContext);
+  const { sites, services, fetchUtilisateurs, showToast } = useContext(DataContext);
   const { activeSiteId, getCurrentSessionOperator } = useContext(AuthContext);
 
   const [role, setRole] = useState('agent');
-  const [siteId, setSiteId] = useState(activeSiteId);
+  const [siteId, setSiteId] = useState(activeSiteId || '');
   const [serviceId, setServiceId] = useState('');
   const [nom, setNom] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const isEditing = !!editUserData;
+  const roleNeedsSite = role === 'agent' || role === 'responsable' || role === 'raf';
+  const roleNeedsService = role === 'responsable';
 
   useEffect(() => {
     if (editUserData) {
       setRole(editUserData.roleKey || 'agent');
-      setSiteId(editUserData.siteId || activeSiteId);
+      setSiteId(editUserData.siteId || '');
       setServiceId(editUserData.serviceId || '');
       setNom(editUserData.nom || '');
     } else {
       setRole('agent');
-      setSiteId(activeSiteId);
+      setSiteId(activeSiteId || '');
       setServiceId('');
       setNom('');
     }
+    setEmail('');
+    setPassword('');
   }, [editUserData, activeSiteId, isOpen]);
 
   if (!isOpen) return null;
 
-  const activeSiteServices = services.filter(s => s.siteId === siteId && s.actif !== false);
+  const siteServices = services.filter(s => s.siteId === siteId && s.actif !== false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const operator = getCurrentSessionOperator();
     if (!operator) {
-      showToast('Action impossible : Vous devez être connecté avec un profil RAF ou PDG actif.', '🚫');
+      showToast('Action impossible : session non identifiée.', '🚫');
       return;
     }
 
@@ -42,67 +51,81 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
       showToast('Veuillez saisir un nom complet.', '⚠️');
       return;
     }
-
-    if (role === 'responsable' && !serviceId) {
+    if (roleNeedsSite && !siteId) {
+      showToast('Veuillez sélectionner un site pour ce rôle.', '⚠️');
+      return;
+    }
+    if (roleNeedsService && !serviceId) {
       showToast('Veuillez sélectionner un service pour le responsable.', '⚠️');
       return;
     }
 
-    const now = new Date().toISOString();
+    setLoading(true);
 
     try {
-      if (editUserData) {
-        // Édition dans Supabase
-        const userId = editUserData.id;
+      if (isEditing) {
+        const now = new Date().toISOString();
         const { error } = await supabase
           .from('utilisateurs')
           .update({
             nom: nom.trim(),
             role: role,
-            site_id: (role === 'pdg') ? null : siteId,
-            service_id: (role === 'responsable') ? serviceId : null,
+            site_id: roleNeedsSite ? siteId : null,
+            service_id: roleNeedsService ? serviceId : null,
             historique: [
               { action: 'modification', date: now, parId: operator.id, parNom: operator.nom },
               ...(editUserData.historique || [])
             ]
           })
-          .eq('id', userId);
+          .eq('id', editUserData.id);
 
         if (error) {
-          console.warn('[UserModal] Notice Supabase update user:', error.message);
+          showToast(`Erreur lors de la modification : ${error.message}`, '❌');
+          return;
         }
+
+        showToast(`Compte de "${nom.trim()}" mis à jour par ${operator.nom}.`, '✏️');
       } else {
-        // Création dans Supabase
-        const { error } = await supabase
-          .from('utilisateurs')
-          .insert([
-            {
-              nom: nom.trim(),
-              role: role,
-              site_id: (role === 'pdg') ? null : siteId,
-              service_id: (role === 'responsable') ? serviceId : null,
-              actif: true,
-              historique: [
-                { action: 'creation', date: now, parId: operator.id, parNom: operator.nom }
-              ]
-            }
-          ]);
+        if (!email.trim()) {
+          showToast('Veuillez saisir un email de connexion.', '⚠️');
+          return;
+        }
+        if (!password || password.length < 6) {
+          showToast('Le mot de passe doit contenir au moins 6 caractères.', '⚠️');
+          return;
+        }
+
+        const { data, error } = await supabase.functions.invoke('create-user', {
+          body: {
+            email: email.trim(),
+            password,
+            nom: nom.trim(),
+            role,
+            site_id: roleNeedsSite ? siteId : null,
+            service_id: roleNeedsService ? serviceId : null
+          }
+        });
 
         if (error) {
-          console.warn('[UserModal] Notice Supabase insert user:', error.message);
+          showToast(`Erreur lors de la création du compte : ${error.message}`, '❌');
+          return;
         }
+        if (data?.error) {
+          showToast(`Erreur lors de la création du compte : ${data.error}`, '❌');
+          return;
+        }
+
+        showToast(`Compte "${nom.trim()}" créé avec succès par ${operator.nom}.`, '👤');
       }
 
-      // Re-fetch depuis Supabase pour garantir que l'état correspond à la base
       if (fetchUtilisateurs) {
         await fetchUtilisateurs();
       }
-
-      showToast(editUserData ? `Compte de "${nom.trim()}" mis à jour par ${operator.nom}.` : `Compte "${nom.trim()}" créé avec succès par ${operator.nom}.`, editUserData ? '✏️' : '👤');
       onClose();
     } catch (err) {
-      console.error('[UserModal] Erreur sauvegarde utilisateur:', err);
-      showToast(`Erreur lors de la sauvegarde du compte : ${err.message || 'Erreur inconnue'}`, '❌');
+      showToast(`Erreur inattendue : ${err.message || 'Erreur inconnue'}`, '❌');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -110,7 +133,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h3>{editUserData ? `✏️ Modifier le Compte (${editUserData.nom})` : '👤 Nouveau Compte Utilisateur'}</h3>
+          <h3>{isEditing ? `✏️ Modifier le Compte (${editUserData.nom})` : '👤 Nouveau Compte Utilisateur'}</h3>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
@@ -121,30 +144,39 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                 className="form-control"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
+                disabled={isEditing}
                 required
               >
                 <option value="agent">Agent Courrier</option>
                 <option value="responsable">Responsable de Service</option>
                 <option value="raf">Responsable Admin &amp; Financier (RAF)</option>
+                <option value="pdg">PDG (Direction Générale)</option>
+                <option value="admin">Admin du Système</option>
               </select>
+              {isEditing && (
+                <small className="text-muted">Le rôle ne peut pas être changé après création.</small>
+              )}
             </div>
 
-            <div className="form-group">
-              <label htmlFor="modal-user-site">Site de rattachement *</label>
-              <select
-                id="modal-user-site"
-                className="form-control"
-                value={siteId}
-                onChange={(e) => setSiteId(e.target.value)}
-                required
-              >
-                {sites.map(s => (
-                  <option key={s.id} value={s.id}>{s.nom}</option>
-                ))}
-              </select>
-            </div>
+            {roleNeedsSite && (
+              <div className="form-group">
+                <label htmlFor="modal-user-site">Site de rattachement *</label>
+                <select
+                  id="modal-user-site"
+                  className="form-control"
+                  value={siteId}
+                  onChange={(e) => setSiteId(e.target.value)}
+                  required
+                >
+                  <option value="">-- Sélectionner un site --</option>
+                  {sites.map(s => (
+                    <option key={s.id} value={s.id}>{s.nom}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            {role === 'responsable' && (
+            {roleNeedsService && (
               <div className="form-group">
                 <label htmlFor="modal-user-service">Service géré *</label>
                 <select
@@ -155,7 +187,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                   required
                 >
                   <option value="">-- Sélectionner un service --</option>
-                  {activeSiteServices.map(s => (
+                  {siteServices.map(s => (
                     <option key={s.id} value={s.id}>{s.nom}</option>
                   ))}
                 </select>
@@ -174,12 +206,42 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                 required
               />
             </div>
+
+            {!isEditing && (
+              <>
+                <div className="form-group">
+                  <label htmlFor="modal-user-email">Email de connexion *</label>
+                  <input
+                    type="email"
+                    id="modal-user-email"
+                    className="form-control"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Ex: jean.dupont@panzani.cm"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="modal-user-password">Mot de passe temporaire *</label>
+                  <input
+                    type="text"
+                    id="modal-user-password"
+                    className="form-control"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Au moins 6 caractères"
+                    required
+                  />
+                  <small className="text-muted">L'utilisateur devra le changer à sa première connexion.</small>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button>
-            <button type="submit" className="btn btn-primary">
-              {editUserData ? 'Enregistrer les modifications' : 'Créer le compte'}
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>Annuler</button>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Enregistrement...' : (isEditing ? 'Enregistrer les modifications' : 'Créer le compte')}
             </button>
           </div>
         </form>

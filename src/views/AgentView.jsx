@@ -2,6 +2,7 @@ import React, { useState, useContext, useRef } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { DataContext } from '../context/DataContext';
 import { useCourriers } from '../hooks/useCourriers';
+import { supabase } from '../config/supabaseClient';
 
 export const AgentView = () => {
   const { userProfile, activeSiteId, activeAgentId, getCurrentSessionOperator } = useContext(AuthContext);
@@ -10,15 +11,16 @@ export const AgentView = () => {
 
   // Form state
   const [selectedServiceIds, setSelectedServiceIds] = useState([]);
+  const [objet, setObjet] = useState('');
   const [expediteur, setExpediteur] = useState('');
   const [type, setType] = useState('administratif');
-  const [cotation, setCotation] = useState('');
   const [commentaire, setCommentaire] = useState('');
-  const [fichier, setFichier] = useState('');
+  const [fichier, setFichier] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Filter state
+  // Filter / search state
   const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Active agent resolution
   const operator = getCurrentSessionOperator();
@@ -31,11 +33,20 @@ export const AgentView = () => {
 
   // Courriers for active site
   const siteCourriers = courriers.filter(c => c.siteId === activeSiteId);
+
   const filteredCourriers = siteCourriers.filter(c => {
-    if (statusFilter === 'all') return true;
-    if (statusFilter === 'reçu') return c.statut === 'reçu';
-    if (statusFilter === 'distribué') return c.statut === 'distribué';
-    if (statusFilter === 'traité') return c.statut === 'traité';
+    if (statusFilter === 'reçu' && c.statut !== 'reçu') return false;
+    if (statusFilter === 'distribué' && c.statut !== 'distribué') return false;
+    if (statusFilter === 'traité' && c.statut !== 'traité') return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const haystack = [c.cotation, c.expediteur, c.objet]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
     return true;
   });
 
@@ -45,7 +56,7 @@ export const AgentView = () => {
     );
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const currentAgentId = activeAgent ? activeAgent.id : activeAgentId;
     if (!currentAgentId || !activeAgent) {
@@ -56,40 +67,44 @@ export const AgentView = () => {
       showToast('Veuillez cocher au moins un service destinataire.', '⚠️');
       return;
     }
+    if (!objet.trim()) {
+      showToast('Veuillez indiquer l\'objet du courrier.', '⚠️');
+      return;
+    }
     if (!expediteur.trim()) {
       showToast('Veuillez indiquer l\'expéditeur du courrier.', '⚠️');
       return;
     }
 
-    addCourrier({
+    const result = await addCourrier({
       siteId: activeSiteId,
       serviceIds: selectedServiceIds,
+      objet: objet.trim(),
       expediteur: expediteur.trim(),
       type,
-      cotation: cotation.trim(),
       commentaire: commentaire.trim(),
-      fichier: fichier ? fichier : null,
+      fichier: fichier,
       agentId: currentAgentId
     });
 
-    // Reset form
-    setSelectedServiceIds([]);
-    setExpediteur('');
-    setType('administratif');
-    setCotation('');
-    setCommentaire('');
-    setFichier(null);
-if (fileInputRef.current) {
-  fileInputRef.current.value = '';
-}
-    
+    if (result) {
+      setSelectedServiceIds([]);
+      setObjet('');
+      setExpediteur('');
+      setType('administratif');
+      setCommentaire('');
+      setFichier(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   };
 
   function formatDateShort(isoString) {
     if (!isoString) return '—';
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     } catch (e) {
       return isoString;
     }
@@ -99,6 +114,19 @@ if (fileInputRef.current) {
     if (statut === 'traité') return false;
     const diffHours = (new Date() - new Date(isoString)) / (1000 * 60 * 60);
     return diffHours > 48;
+  }
+
+  async function handleViewFichier(fichierPath) {
+    if (!fichierPath) return;
+    const { data, error } = await supabase.storage
+      .from('courriers-fichiers')
+      .createSignedUrl(fichierPath, 60);
+
+    if (error || !data?.signedUrl) {
+      showToast('Impossible d\'ouvrir le fichier joint.', '🚫');
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
   return (
@@ -147,6 +175,19 @@ if (fileInputRef.current) {
               </div>
 
               <div className="form-group">
+                <label htmlFor="agent-objet">Objet du courrier *</label>
+                <input
+                  type="text"
+                  id="agent-objet"
+                  className="form-control"
+                  value={objet}
+                  onChange={(e) => setObjet(e.target.value)}
+                  placeholder="Ex: Demande de relevé, Facture N°..., Convocation..."
+                  required
+                />
+              </div>
+
+              <div className="form-group">
                 <label htmlFor="agent-expediteur">Expéditeur / Organisme *</label>
                 <input
                   type="text"
@@ -174,18 +215,6 @@ if (fileInputRef.current) {
               </div>
 
               <div className="form-group">
-                <label htmlFor="agent-cotation">Référence / Cotation</label>
-                <input
-                  type="text"
-                  id="agent-cotation"
-                  className="form-control"
-                  value={cotation}
-                  onChange={(e) => setCotation(e.target.value)}
-                  placeholder="Ex: REF-2026-99"
-                />
-              </div>
-
-              <div className="form-group">
                 <label htmlFor="agent-commentaire">Instruction / Commentaire</label>
                 <textarea
                   id="agent-commentaire"
@@ -198,15 +227,15 @@ if (fileInputRef.current) {
               </div>
 
               <div className="form-group">
-  <label>Numérisation (Optionnel)</label>
-  <input
-    type="file"
-    ref={fileInputRef}
-    className="form-control"
-    onChange={(e) => setFichier(e.target.files[0] || null)}
-    accept=".pdf,.jpg,.jpeg,.png"
-  />
-</div>
+                <label>Numérisation (Optionnel)</label>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="form-control"
+                  onChange={(e) => setFichier(e.target.files[0] || null)}
+                  accept=".pdf,.jpg,.jpeg,.png"
+                />
+              </div>
 
               <button type="submit" className="btn btn-primary btn-full">
                 📩 Enregistrer le Courrier
@@ -244,21 +273,33 @@ if (fileInputRef.current) {
             </div>
           </div>
 
+          <div className="form-group" style={{ marginBottom: '1rem' }}>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="🔎 Rechercher par cotation, expéditeur ou objet..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Réf. &amp; Date</th>
+                  <th>Cotation</th>
+                  <th>Objet</th>
                   <th>Expéditeur</th>
                   <th>Services Destinataires</th>
                   <th>Statut</th>
+                  <th>Fichier</th>
                   <th>Accusé de Décharge</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredCourriers.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="empty-state">
+                    <td colSpan="7" className="empty-state">
                       Aucun courrier enregistré sur ce site pour ce filtre.
                     </td>
                   </tr>
@@ -270,14 +311,12 @@ if (fileInputRef.current) {
                     return (
                       <tr key={c.id} className={overdue ? 'row-overdue' : ''}>
                         <td>
-                          <strong>{c.id}</strong><br />
+                          <strong>{c.cotation}</strong><br />
                           <small className="text-muted">{formatDateShort(c.dateReception)}</small>
                           {overdue && <span className="status-pill status-recu" style={{ background: '#fef2f2', color: '#dc2626', display: 'block', width: 'fit-content', marginTop: '2px' }}>🚨 Retard &gt;48h</span>}
                         </td>
-                        <td>
-                          <strong>{c.expediteur}</strong><br />
-                          <small className="text-muted">Réf: {c.cotation}</small>
-                        </td>
+                        <td>{c.objet || <span className="text-muted">—</span>}</td>
+                        <td>{c.expediteur}</td>
                         <td>
                           {attachedServices.map(s => (
                             <span key={s.id} className="service-badge-tag">{s.nom}</span>
@@ -287,6 +326,19 @@ if (fileInputRef.current) {
                           <span className={`status-pill status-${c.statut === 'reçu' ? 'recu' : c.statut === 'distribué' ? 'distribue' : 'traite'}`}>
                             ● {c.statut.toUpperCase()}
                           </span>
+                        </td>
+                        <td>
+                          {c.fichier ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-small"
+                              onClick={() => handleViewFichier(c.fichier)}
+                            >
+                              📎 Voir
+                            </button>
+                          ) : (
+                            <span className="text-muted" style={{ fontSize: '0.8rem' }}>—</span>
+                          )}
                         </td>
                         <td>
                           {c.estDecharge ? (

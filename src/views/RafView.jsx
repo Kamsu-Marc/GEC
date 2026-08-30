@@ -1,233 +1,209 @@
-import React, { useState, useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { DataContext } from '../context/DataContext';
-import { useUsers } from '../hooks/useUsers';
-import { useServices } from '../hooks/useServices';
-import { StatCard } from '../components/common/StatCard';
+import { supabase } from '../config/supabaseClient';
 
-export const RafView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteServiceModal, onOpenServiceModal }) => {
-  const { activeSiteId, getCurrentSessionOperator } = useContext(AuthContext);
-  const { sites, services, courriers } = useContext(DataContext);
-  const { agents, responsables, rafs, softDeleteUser, reactivateUser } = useUsers();
-  const { getSite } = useServices();
+export const RafView = () => {
+  const { activeSiteId } = useContext(AuthContext);
+  const { sites, services, courriers, showToast } = useContext(DataContext);
 
-  const activeSiteObj = getSite(activeSiteId);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Users for active site
-  const siteAgents = agents.filter(a => a.siteId === activeSiteId);
-  const siteResps = responsables.filter(r => r.siteId === activeSiteId);
-  const siteRafs = rafs.filter(r => r.siteId === activeSiteId);
-
-  const allSiteUsers = [
-    ...siteAgents.map(a => ({ ...a, roleKey: 'agent', roleLabel: 'Agent Courrier' })),
-    ...siteResps.map(r => ({ ...r, roleKey: 'responsable', roleLabel: 'Responsable de Service' })),
-    ...siteRafs.map(r => ({ ...r, roleKey: 'raf', roleLabel: 'RAF (Admin Site)' }))
-  ];
-
-  // Services for active site
-  const siteServices = services.filter(s => s.siteId === activeSiteId);
-
-  // Courriers metrics for active site
+  const activeSite = sites.find(s => s.id === activeSiteId);
   const siteCourriers = courriers.filter(c => c.siteId === activeSiteId);
-  const overdueCourriersCount = siteCourriers.filter(c => {
+  
+
+  const totalCourriers = siteCourriers.length;
+  const enRetard = siteCourriers.filter(c => {
     if (c.statut === 'traité') return false;
     const diffHours = (new Date() - new Date(c.dateReception)) / (1000 * 60 * 60);
     return diffHours > 48;
   }).length;
+  const distribues = siteCourriers.filter(c => c.statut === 'distribué' || c.statut === 'traité').length;
+  const enAttente = siteCourriers.filter(c => c.statut === 'reçu').length;
+
+  const filteredCourriers = siteCourriers
+    .filter(c => {
+      if (statusFilter === 'reçu' && c.statut !== 'reçu') return false;
+      if (statusFilter === 'distribué' && c.statut !== 'distribué') return false;
+      if (statusFilter === 'traité' && c.statut !== 'traité') return false;
+      if (statusFilter === 'retard') {
+        const diffHours = (new Date() - new Date(c.dateReception)) / (1000 * 60 * 60);
+        if (!(diffHours > 48 && c.statut !== 'traité')) return false;
+      }
+      return true;
+    })
+    .filter(c => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.trim().toLowerCase();
+      const haystack = [c.cotation, c.expediteur, c.objet].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
 
   function formatDateShort(isoString) {
     if (!isoString) return '—';
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     } catch (e) {
       return isoString;
     }
+  }
+
+  function isOverdue(isoString, statut) {
+    if (statut === 'traité') return false;
+    const diffHours = (new Date() - new Date(isoString)) / (1000 * 60 * 60);
+    return diffHours > 48;
+  }
+
+  async function handleViewFichier(fichierPath) {
+    if (!fichierPath) return;
+    const { data, error } = await supabase.storage
+      .from('courriers-fichiers')
+      .createSignedUrl(fichierPath, 60);
+
+    if (error || !data?.signedUrl) {
+      showToast('Impossible d\'ouvrir le fichier joint.', '🚫');
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
   return (
     <div className="dashboard-view active">
       <div className="view-header">
         <div>
-          <h2>🔑 Vue RAF — Administration du Site ({activeSiteObj ? activeSiteObj.nom : activeSiteId})</h2>
-          <p className="view-subtitle">Gestion du personnel du site, création de services et désactivation sécurisée avec soft-delete.</p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={onOpenServiceModal}
-          >
-            🏢 + Ajouter un service
-          </button>
+          <h2>🔑 Vue RAF — Supervision du Courrier ({activeSite ? activeSite.nom : '—'})</h2>
+          <p className="view-subtitle">Consultation en lecture seule de l'ensemble des courriers reçus sur le site.</p>
         </div>
       </div>
 
       {/* KPI Section */}
       <div className="kpi-grid">
-        <StatCard label="Total Personnel du Site" value={allSiteUsers.length} />
-        <StatCard label="Comptes Actifs" value={allSiteUsers.filter(u => u.actif !== false).length} type="success" />
-        <StatCard label="Comptes Désactivés" value={allSiteUsers.filter(u => u.actif === false).length} />
-        <StatCard label="Courriers en Retard (>48h)" value={overdueCourriersCount} type={overdueCourriersCount > 0 ? 'danger' : 'success'} />
+        <div className="stat-card">
+          <span className="stat-label">Total Courriers du Site</span>
+          <span className="stat-value">{totalCourriers}</span>
+        </div>
+        <div className="stat-card" style={{ borderLeft: enRetard > 0 ? '4px solid #dc2626' : undefined }}>
+          <span className="stat-label">Courriers en Retard (&gt;48h)</span>
+          <span className="stat-value">{enRetard}</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">En attente de remise</span>
+          <span className="stat-value">{enAttente}</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Distribués / Traités</span>
+          <span className="stat-value">{distribues}</span>
+        </div>
       </div>
 
-      <div className="grid-2col">
-        {/* Personnel Table */}
-        <div className="card-panel" style={{ gridColumn: '1 / -1' }}>
-          <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>👥 Répertoire du Personnel du Site</h3>
-            <span className="text-muted" style={{ fontSize: '0.82rem' }}>Désactivation logique conservant l'historique complet</span>
-          </div>
-
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Nom Complexe</th>
-                  <th>Rôle</th>
-                  <th>Site</th>
-                  <th>Service</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {allSiteUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="empty-state">
-                      Aucun compte utilisateur sur ce site.
-                    </td>
-                  </tr>
-                ) : (
-                  allSiteUsers.map(u => {
-                    const isActif = u.actif !== false;
-                    const serviceObj = u.serviceId ? services.find(s => s.id === u.serviceId) : null;
-                    const serviceName = serviceObj ? serviceObj.nom : '—';
-
-                    return (
-                      <tr key={`${u.roleKey}-${u.id}`} className={!isActif ? 'row-inactive' : ''}>
-                        <td><strong>{u.nom}</strong></td>
-                        <td><span className="user-role-tag">{u.roleLabel}</span></td>
-                        <td>{activeSiteObj ? activeSiteObj.nom : u.siteId}</td>
-                        <td>{serviceName}</td>
-                        <td>
-                          {isActif ? (
-                            <span className="status-pill status-recu">● Actif</span>
-                          ) : (
-                            <span className="status-pill status-distribue" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                              ○ Inactif (désactivé le {formatDateShort(u.dateDesactivation)})
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="btn-group-inline">
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-outline-primary"
-                              onClick={() => onOpenUserModal(u)}
-                            >
-                              ✏️ Modifier
-                            </button>
-
-                            {isActif ? (
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-danger"
-                                onClick={() => softDeleteUser(u.id, u.roleKey)}
-                              >
-                                🔒 Désactiver
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-success"
-                                onClick={() => reactivateUser(u.id, u.roleKey)}
-                              >
-                                🔄 Réactiver
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-secondary"
-                              onClick={() => onOpenHistoryModal(`📜 Historique — ${u.nom}`, u.historique, isActif ? 'Actif' : 'Inactif')}
-                              title="Consulter l'historique"
-                            >
-                              📜 Historique
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+      <div className="card-panel">
+        <div className="flex-between" style={{ marginBottom: '1rem' }}>
+          <h3>📋 Registre des Courriers du Site ({filteredCourriers.length})</h3>
+          <div className="filter-pills">
+            <button type="button" className={`pill-filter ${statusFilter === 'all' ? 'active' : ''}`} onClick={() => setStatusFilter('all')}>
+              Tous ({totalCourriers})
+            </button>
+            <button type="button" className={`pill-filter ${statusFilter === 'reçu' ? 'active' : ''}`} onClick={() => setStatusFilter('reçu')}>
+              En attente
+            </button>
+            <button type="button" className={`pill-filter ${statusFilter === 'distribué' ? 'active' : ''}`} onClick={() => setStatusFilter('distribué')}>
+              Distribués
+            </button>
+            <button type="button" className={`pill-filter ${statusFilter === 'traité' ? 'active' : ''}`} onClick={() => setStatusFilter('traité')}>
+              Traités
+            </button>
+            <button type="button" className={`pill-filter ${statusFilter === 'retard' ? 'active' : ''}`} onClick={() => setStatusFilter('retard')}>
+              🚨 En retard
+            </button>
           </div>
         </div>
 
-        {/* Services Table */}
-        <div className="card-panel" style={{ gridColumn: '1 / -1' }}>
-          <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>🏢 Services du Site ({siteServices.length})</h3>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-primary"
-              onClick={onOpenServiceModal}
-            >
-              ➕ Ajouter un Service
-            </button>
-          </div>
+        <div className="form-group" style={{ marginBottom: '1rem' }}>
+          <input
+            type="text"
+            className="form-control"
+            placeholder="🔎 Rechercher par cotation, expéditeur ou objet..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
 
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
+        <div className="table-responsive">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Cotation</th>
+                <th>Objet</th>
+                <th>Expéditeur</th>
+                <th>Services Destinataires</th>
+                <th>Statut</th>
+                <th>Fichier</th>
+                <th>Décharge</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCourriers.length === 0 ? (
                 <tr>
-                  <th>Nom du Service</th>
-                  <th>Statut</th>
-                  <th>Courriers Rattachés</th>
-                  <th>Responsables Rattachés</th>
-                  <th>Actions</th>
+                  <td colSpan="7" className="empty-state">
+                    Aucun courrier ne correspond à ce filtre.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {siteServices.map(s => {
-                  const isActif = s.actif !== false;
-                  const attachedMailsCount = courriers.filter(c => c.serviceIds.includes(s.id)).length;
-                  const attachedRespsCount = responsables.filter(r => r.serviceId === s.id && r.actif !== false).length;
+              ) : (
+                filteredCourriers.map(c => {
+                  const overdue = isOverdue(c.dateReception, c.statut);
+                  const attachedServices = services.filter(s => c.serviceIds.includes(s.id));
 
                   return (
-                    <tr key={s.id} className={!isActif ? 'row-inactive' : ''}>
-                      <td><strong>{s.nom}</strong></td>
+                    <tr key={c.id} className={overdue ? 'row-overdue' : ''}>
                       <td>
-                        {isActif ? (
-                          <span className="status-pill status-recu">● Actif</span>
-                        ) : (
-                          <span className="status-pill status-distribue" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                            ○ Inactif
+                        <strong>{c.cotation}</strong><br />
+                        <small className="text-muted">{formatDateShort(c.dateReception)}</small>
+                        {overdue && (
+                          <span className="status-pill status-recu" style={{ background: '#fef2f2', color: '#dc2626', display: 'block', width: 'fit-content', marginTop: '2px' }}>
+                            🚨 Retard &gt;48h
                           </span>
                         )}
                       </td>
-                      <td>{attachedMailsCount} courrier(s)</td>
-                      <td>{attachedRespsCount} responsable(s)</td>
+                      <td>{c.objet || <span className="text-muted">—</span>}</td>
+                      <td>{c.expediteur}</td>
                       <td>
-                        {isActif && (
-                          <button
-                            type="button"
-                            className="btn btn-xs btn-danger"
-                            onClick={() => onOpenDeleteServiceModal(s)}
-                          >
-                            🗑️ Désactiver
+                        {attachedServices.map(s => (
+                          <span key={s.id} className="service-badge-tag">{s.nom}</span>
+                        ))}
+                      </td>
+                      <td>
+                        <span className={`status-pill status-${c.statut === 'reçu' ? 'recu' : c.statut === 'distribué' ? 'distribue' : 'traite'}`}>
+                          ● {c.statut.toUpperCase()}
+                        </span>
+                      </td>
+                      <td>
+                        {c.fichier ? (
+                          <button type="button" className="btn btn-secondary btn-small" onClick={() => handleViewFichier(c.fichier)}>
+                            📎 Voir
                           </button>
+                        ) : (
+                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>—</span>
+                        )}
+                      </td>
+                      <td>
+                        {c.estDecharge ? (
+                          <div className="decharge-signature-notice">
+                            ✍️ {c.dechargeParNom}<br />
+                            <small>{formatDateShort(c.dateDecharge)}</small>
+                          </div>
+                        ) : (
+                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>En attente</span>
                         )}
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

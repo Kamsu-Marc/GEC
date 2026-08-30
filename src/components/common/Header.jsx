@@ -31,6 +31,7 @@ export const Header = () => {
     agent: '👤 Agent Courrier',
     responsable: '👔 Responsable Service',
     raf: '🔑 RAF (Admin Site)',
+    admin: '🛠️ Admin Système',
     pdg: '⭐ PDG (Direction Générale)'
   };
 
@@ -105,13 +106,13 @@ export const Header = () => {
       <div className="context-bar">
         <div className="context-container">
           <div className="context-selector-group">
-            {activeRole !== 'pdg' && (
+            {activeRole !== 'pdg' && activeRole !== 'admin' && (
   <div className="context-field">
     <label htmlFor="header-site-select">🏢 Site :</label>
     <select
       id="header-site-select"
       className="ctx-select"
-      value={activeSiteId}
+      value={activeSiteId || ''}
       onChange={(e) => setActiveSiteId(e.target.value)}
     >
       {sites.map(s => (

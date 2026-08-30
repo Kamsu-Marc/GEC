@@ -22,7 +22,7 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
     if (!profile) return;
     if (profile.role) setActiveRole(profile.role);
     const siteId = profile.site_id || profile.siteId;
-    if (siteId) setActiveSiteId(siteId);
+    setActiveSiteId(siteId || null);
 
     if (profile.role === 'agent') {
       setActiveAgentId(profile.id);
