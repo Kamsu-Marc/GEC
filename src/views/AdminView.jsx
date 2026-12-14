@@ -8,18 +8,18 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
   const { agents, responsables, rafs, pdgs, admins, softDeleteUser, reactivateUser } = useUsers();
 
   const allUsers = [
-    ...agents.map(a => ({ ...a, roleKey: 'agent', roleLabel: 'Agent Courrier' })),
-    ...responsables.map(r => ({ ...r, roleKey: 'responsable', roleLabel: 'Responsable de Service' })),
-    ...rafs.map(r => ({ ...r, roleKey: 'raf', roleLabel: 'RAF' })),
-    ...pdgs.map(p => ({ ...p, roleKey: 'pdg', roleLabel: 'PDG' })),
-    ...admins.map(a => ({ ...a, roleKey: 'admin', roleLabel: 'Admin Système' }))
+    ...agents.map(a => ({ ...a, roleKey: 'agent', roleLabel: 'Mail Agent' })),
+    ...responsables.map(r => ({ ...r, roleKey: 'responsable', roleLabel: 'Department Manager' })),
+    ...rafs.map(r => ({ ...r, roleKey: 'raf', roleLabel: 'Admin & Finance Manager' })),
+    ...pdgs.map(p => ({ ...p, roleKey: 'pdg', roleLabel: 'Director General' })),
+    ...admins.map(a => ({ ...a, roleKey: 'admin', roleLabel: 'Administrator' }))
   ];
 
   function formatDateShort(isoString) {
     if (!isoString) return '—';
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     } catch (e) {
       return isoString;
     }
@@ -34,18 +34,18 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
     <div className="dashboard-view active">
       <div className="view-header">
         <div>
-          <h2>🛠️ Vue Admin — Administration du Système</h2>
-          <p className="view-subtitle">Gestion globale des sites, services et comptes utilisateurs, tous sites confondus.</p>
+          <h2>Administrator</h2>
+          <p className="view-subtitle">Manage sites, departments and user accounts.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary" onClick={onOpenSiteModal}>
-            🏭 + Ajouter un site
+            + Add a site
           </button>
           <button type="button" className="btn btn-secondary" onClick={onOpenServiceModal}>
-            🏢 + Ajouter un service
+            + Add a department
           </button>
           <button type="button" className="btn btn-primary" onClick={() => onOpenUserModal(null)}>
-            👤 + Nouveau compte
+            + New account
           </button>
         </div>
       </div>
@@ -53,31 +53,31 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
       {/* KPI Section */}
       <div className="kpi-grid">
         <StatCard label="Sites" value={sites.length} />
-        <StatCard label="Services (tous sites)" value={services.length} />
-        <StatCard label="Comptes Actifs" value={allUsers.filter(u => u.actif !== false).length} type="success" />
-        <StatCard label="Comptes Désactivés" value={allUsers.filter(u => u.actif === false).length} />
+        <StatCard label="Departments" value={services.length} />
+        <StatCard label="Active accounts" value={allUsers.filter(u => u.actif !== false).length} type="success" />
+        <StatCard label="Deactivated accounts" value={allUsers.filter(u => u.actif === false).length} />
       </div>
 
       <div className="grid-2col">
         {/* Sites Table */}
         <div className="card-panel" style={{ gridColumn: '1 / -1' }}>
           <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>🏭 Sites ({sites.length})</h3>
+            <h3>Sites ({sites.length})</h3>
           </div>
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>Code Court</th>
-                  <th>Adresse</th>
-                  <th>Services rattachés</th>
-                  <th>Personnel rattaché</th>
+                  <th>Name</th>
+                  <th>Short code</th>
+                  <th>Address</th>
+                  <th>Departments</th>
+                  <th>Staff</th>
                 </tr>
               </thead>
               <tbody>
                 {sites.length === 0 ? (
-                  <tr><td colSpan="5" className="empty-state">Aucun site enregistré.</td></tr>
+                  <tr><td colSpan="5" className="empty-state">No site yet.</td></tr>
                 ) : (
                   sites.map(s => (
                     <tr key={s.id}>
@@ -97,25 +97,25 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
         {/* Personnel Table */}
         <div className="card-panel" style={{ gridColumn: '1 / -1' }}>
           <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>👥 Répertoire du Personnel (tous sites)</h3>
-            <span className="text-muted" style={{ fontSize: '0.82rem' }}>Désactivation logique conservant l'historique complet</span>
+            <h3>Staff</h3>
+            <span className="text-muted" style={{ fontSize: '0.92rem' }}>Deactivated accounts keep their history</span>
           </div>
 
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>Rôle</th>
+                  <th>Name</th>
+                  <th>Role</th>
                   <th>Site</th>
-                  <th>Service</th>
-                  <th>Statut</th>
+                  <th>Department</th>
+                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {allUsers.length === 0 ? (
-                  <tr><td colSpan="6" className="empty-state">Aucun compte utilisateur.</td></tr>
+                  <tr><td colSpan="6" className="empty-state">No account yet.</td></tr>
                 ) : (
                   allUsers.map(u => {
                     const isActif = u.actif !== false;
@@ -125,14 +125,14 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                       <tr key={`${u.roleKey}-${u.id}`} className={!isActif ? 'row-inactive' : ''}>
                         <td><strong>{u.nom}</strong></td>
                         <td><span className="user-role-tag">{u.roleLabel}</span></td>
-                        <td>{u.siteId ? siteName(u.siteId) : <span className="text-muted">— (global)</span>}</td>
+                        <td>{u.siteId ? siteName(u.siteId) : <span className="text-muted">All sites</span>}</td>
                         <td>{serviceObj ? serviceObj.nom : '—'}</td>
                         <td>
                           {isActif ? (
-                            <span className="status-pill status-recu">● Actif</span>
+                            <span className="status-pill status-recu">Active</span>
                           ) : (
-                            <span className="status-pill status-distribue" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                              ○ Inactif (désactivé le {formatDateShort(u.dateDesactivation)})
+                            <span className="status-pill status-distribue" style={{ background: '#f2f3f5', color: '#4f5863' }}>
+                              Inactive (deactivated on {formatDateShort(u.dateDesactivation)})
                             </span>
                           )}
                         </td>
@@ -143,7 +143,7 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                               className="btn btn-xs btn-outline-primary"
                               onClick={() => onOpenUserModal(u)}
                             >
-                              ✏️ Modifier
+                              Edit
                             </button>
 
                             {isActif ? (
@@ -152,7 +152,7 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                                 className="btn btn-xs btn-danger"
                                 onClick={() => softDeleteUser(u.id, u.roleKey)}
                               >
-                                🔒 Désactiver
+                                Deactivate
                               </button>
                             ) : (
                               <button
@@ -160,17 +160,17 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                                 className="btn btn-xs btn-success"
                                 onClick={() => reactivateUser(u.id, u.roleKey)}
                               >
-                                🔄 Réactiver
+                                Reactivate
                               </button>
                             )}
 
                             <button
                               type="button"
                               className="btn btn-xs btn-secondary"
-                              onClick={() => onOpenHistoryModal(`📜 Historique — ${u.nom}`, u.historique, isActif ? 'Actif' : 'Inactif')}
-                              title="Consulter l'historique"
+                              onClick={() => onOpenHistoryModal(`History: ${u.nom}`, u.historique, isActif ? 'Active' : 'Inactive')}
+                              title="View history"
                             >
-                              📜 Historique
+                              History
                             </button>
                           </div>
                         </td>
@@ -186,9 +186,9 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
         {/* Services Table */}
         <div className="card-panel" style={{ gridColumn: '1 / -1' }}>
           <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>🏢 Services (tous sites) ({services.length})</h3>
+            <h3>Departments ({services.length})</h3>
             <button type="button" className="btn btn-sm btn-outline-primary" onClick={onOpenServiceModal}>
-              ➕ Ajouter un Service
+              Add department
             </button>
           </div>
 
@@ -196,17 +196,17 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Nom du Service</th>
+                  <th>Department</th>
                   <th>Site</th>
-                  <th>Statut</th>
-                  <th>Courriers Rattachés</th>
-                  <th>Responsables Rattachés</th>
+                  <th>Status</th>
+                  <th>Mail items</th>
+                  <th>Managers</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {services.length === 0 ? (
-                  <tr><td colSpan="6" className="empty-state">Aucun service enregistré.</td></tr>
+                  <tr><td colSpan="6" className="empty-state">No department yet.</td></tr>
                 ) : (
                   services.map(s => {
                     const isActif = s.actif !== false;
@@ -219,15 +219,15 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                         <td>{siteName(s.siteId)}</td>
                         <td>
                           {isActif ? (
-                            <span className="status-pill status-recu">● Actif</span>
+                            <span className="status-pill status-recu">Active</span>
                           ) : (
-                            <span className="status-pill status-distribue" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                              ○ Inactif
+                            <span className="status-pill status-distribue" style={{ background: '#f2f3f5', color: '#4f5863' }}>
+                              Inactive
                             </span>
                           )}
                         </td>
-                        <td>{attachedMailsCount} courrier(s)</td>
-                        <td>{attachedRespsCount} responsable(s)</td>
+                        <td>{attachedMailsCount} mail item(s)</td>
+                        <td>{attachedRespsCount} manager(s)</td>
                         <td>
                           {isActif && (
                             <button
@@ -235,7 +235,7 @@ export const AdminView = ({ onOpenUserModal, onOpenHistoryModal, onOpenDeleteSer
                               className="btn btn-xs btn-danger"
                               onClick={() => onOpenDeleteServiceModal(s)}
                             >
-                              🗑️ Désactiver
+                              Deactivate
                             </button>
                           )}
                         </td>

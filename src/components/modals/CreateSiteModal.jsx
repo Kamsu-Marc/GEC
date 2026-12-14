@@ -24,11 +24,11 @@ export const CreateSiteModal = ({ isOpen, onClose }) => {
     e.preventDefault();
 
     if (!nom.trim()) {
-      showToast('Veuillez saisir un nom de site.', '⚠️');
+      showToast('Enter the site name.', '');
       return;
     }
     if (!codeCourt.trim()) {
-      showToast('Veuillez saisir un code court (ex: DLA, BFS).', '⚠️');
+      showToast('Enter a short code (for example DLA).', '');
       return;
     }
 
@@ -45,7 +45,7 @@ export const CreateSiteModal = ({ isOpen, onClose }) => {
         ]);
 
       if (error) {
-        showToast(`Erreur lors de la création du site : ${error.message}`, '❌');
+        showToast(`Could not create the site: ${error.message}`, '');
         return;
       }
 
@@ -53,10 +53,10 @@ export const CreateSiteModal = ({ isOpen, onClose }) => {
         await fetchSites();
       }
 
-      showToast(`Site « ${nom.trim()} » créé avec succès.`, '🏭');
+      showToast(`Site "${nom.trim()}" created.`, '');
       onClose();
     } catch (err) {
-      showToast(`Erreur lors de la création du site : ${err.message || 'Erreur réseau/inconnue'}`, '❌');
+      showToast(`Could not create the site: ${err.message || 'network error'}`, '');
     } finally {
       setLoading(false);
     }
@@ -66,58 +66,58 @@ export const CreateSiteModal = ({ isOpen, onClose }) => {
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h3>🏭 Nouveau Site</h3>
+          <h3>New site</h3>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label htmlFor="modal-site-name">Nom du site *</label>
+              <label htmlFor="modal-site-name">Name *</label>
               <input
                 type="text"
                 id="modal-site-name"
                 className="form-control"
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
-                placeholder="Ex: Bafoussam"
+                placeholder="e.g. Bafoussam"
                 required
                 autoFocus
               />
             </div>
 
             <div className="form-group">
-              <label htmlFor="modal-site-code">Code court *</label>
+              <label htmlFor="modal-site-code">Short code *</label>
               <input
                 type="text"
                 id="modal-site-code"
                 className="form-control"
                 value={codeCourt}
                 onChange={(e) => setCodeCourt(e.target.value)}
-                placeholder="Ex: BFS"
+                placeholder="e.g. BFS"
                 maxLength={10}
                 required
               />
-              <small className="text-muted">Utilisé dans le code de cotation des courriers (ex: BFS-2026-S35-001).</small>
+              <small className="text-muted">Used in the mail code, for example BFS-2026-S35-001.</small>
             </div>
 
             <div className="form-group">
-              <label htmlFor="modal-site-adresse">Adresse (optionnel)</label>
+              <label htmlFor="modal-site-adresse">Address (optional)</label>
               <input
                 type="text"
                 id="modal-site-adresse"
                 className="form-control"
                 value={adresse}
                 onChange={(e) => setAdresse(e.target.value)}
-                placeholder="Ex: Zone industrielle, Bafoussam"
+                placeholder="e.g. Industrial Zone, Bafoussam"
               />
             </div>
           </div>
 
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
-              Annuler
+              Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Création en cours...' : 'Créer le site'}
+              {loading ? 'Creating...' : 'Create Site'}
             </button>
           </div>
         </form>

@@ -40,7 +40,7 @@ export function useUsers() {
   const softDeleteUser = useCallback(async (userId, role) => {
     const operator = getCurrentSessionOperator();
     if (!operator) {
-      showToast('Action impossible : session non identifiée.', '🚫');
+      showToast('Action not possible: unidentified session.', '');
       return false;
     }
 
@@ -60,7 +60,7 @@ export function useUsers() {
       .eq('id', userId);
 
     if (error) {
-      showToast(`Échec de la désactivation : ${error.message}`, '🚫');
+      showToast(`Failed to deactivate: ${error.message}`, '');
       return false;
     }
 
@@ -76,14 +76,14 @@ export function useUsers() {
 
     if (fetchUtilisateurs) await fetchUtilisateurs();
 
-    showToast(`Compte de "${u.nom}" désactivé par ${operator.nom}.`, '🔒');
+    showToast(`Account of "${u.nom}" deactivated by ${operator.nom}.`, '');
     return true;
   }, [getCurrentSessionOperator, agents, responsables, rafs, pdgs, admins, setAgents, setResponsables, setRafs, setPdgs, setAdmins, activeAgentId, setActiveAgentId, activeResponsableId, setActiveResponsableId, activeRafId, setActiveRafId, fetchUtilisateurs, showToast]);
 
   const reactivateUser = useCallback(async (userId, role) => {
     const operator = getCurrentSessionOperator();
     if (!operator) {
-      showToast('Action impossible : session non identifiée.', '🚫');
+      showToast('Action not possible: unidentified session.', '');
       return false;
     }
 
@@ -103,7 +103,7 @@ export function useUsers() {
       .eq('id', userId);
 
     if (error) {
-      showToast(`Échec de la réactivation : ${error.message}`, '🚫');
+      showToast(`Failed to reactivate: ${error.message}`, '');
       return false;
     }
 
@@ -115,7 +115,7 @@ export function useUsers() {
 
     if (fetchUtilisateurs) await fetchUtilisateurs();
 
-    showToast(`Compte de "${u.nom}" réactivé par ${operator.nom}.`, '✅');
+    showToast(`Account of "${u.nom}" reactivated by ${operator.nom}.`, '');
     return true;
   }, [getCurrentSessionOperator, agents, responsables, rafs, pdgs, admins, setAgents, setResponsables, setRafs, setPdgs, setAdmins, fetchUtilisateurs, showToast]);
 

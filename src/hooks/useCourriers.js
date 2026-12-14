@@ -1,9 +1,10 @@
 import { useContext, useCallback } from 'react';
 import { DataContext } from '../context/DataContext';
 import { supabase } from '../config/supabaseClient';
+import { errorMessage, statutLabel } from '../utils/statuts';
 
 export function useCourriers() {
-  const { courriers, setCourriers, agents, responsables, fetchCourriers, showToast } = useContext(DataContext);
+  const { courriers, setCourriers, agents, fetchCourriers, showToast } = useContext(DataContext);
 
   const addCourrier = useCallback(async (newCourrierData) => {
     const agentObj = agents.find(a => a.id === newCourrierData.agentId);
@@ -18,7 +19,7 @@ export function useCourriers() {
         .upload(fileName, newCourrierData.fichier);
 
       if (uploadError) {
-        showToast('Erreur lors du téléversement du fichier. Courrier non enregistré.', '⚠️');
+        showToast('File upload failed. Mail item not saved.', '');
         return null;
       }
       fichierPath = fileName;
@@ -47,7 +48,7 @@ export function useCourriers() {
       .select();
 
     if (error || !data || !data[0]) {
-      showToast(`Échec de l'enregistrement du courrier : ${error?.message || 'erreur inconnue'}`, '🚫');
+      showToast(`Failed to save the mail item: ${error?.message || 'unknown error'}`, '');
       return null;
     }
 
@@ -60,7 +61,7 @@ export function useCourriers() {
       }));
       const { error: csError } = await supabase.from('courrier_services').insert(csRows);
       if (csError) {
-        showToast(`Courrier enregistré, mais échec de l'association aux services : ${csError.message}`, '⚠️');
+        showToast(`Mail item saved, but linking to departments failed: ${csError.message}`, '');
       }
     }
 
@@ -75,11 +76,12 @@ export function useCourriers() {
       type: inserted.type,
       cotation: inserted.cotation,
       dateReception: inserted.date_reception,
-      statut: 'reçu',
+      statut: 'recu',
       commentaire: inserted.commentaire || '',
       fichier: inserted.fichier || null,
       agentId: inserted.agent_id,
       agentNom: inserted.agent_nom,
+      echeance: inserted.echeance || null,
       estDecharge: false,
       dateDecharge: null,
       dechargeParId: null,
@@ -92,86 +94,80 @@ export function useCourriers() {
       await fetchCourriers();
     }
 
-    showToast(`Courrier ${newRecord.cotation} enregistré avec succès !`, '✅');
+    showToast(`Mail item ${newRecord.cotation} registered successfully!`, '');
     return newRecord;
   }, [agents, setCourriers, fetchCourriers, showToast]);
 
+  // Changement de statut : passe par la fonction changer_statut de la base,
+  // qui controle le role, le service et la transition autorisee.
   const updateStatutCourrier = useCallback(async (courrierId, newStatut, comment) => {
-    const statutDb = newStatut === 'reçu' ? 'recu' : newStatut === 'distribué' ? 'distribue' : newStatut;
-    const updatePayload = { statut: statutDb };
-    if (comment !== undefined) updatePayload.commentaire = comment;
-
-    const { error } = await supabase.from('courriers').update(updatePayload).eq('id', courrierId);
+    const { error } = await supabase.rpc('changer_statut', {
+      p_courrier_id: courrierId,
+      p_nouveau: newStatut,
+      p_commentaire: comment || null
+    });
     if (error) {
-      showToast(`Échec de la mise à jour du statut : ${error.message}`, '🚫');
-      return;
-    }
-
-    setCourriers(prev => prev.map(c => {
-      if (c.id === courrierId) {
-        return {
-          ...c,
-          statut: newStatut,
-          commentaire: comment !== undefined ? comment : c.commentaire
-        };
-      }
-      return c;
-    }));
-
-    if (fetchCourriers) {
-      await fetchCourriers();
-    }
-
-    showToast(`Statut du courrier mis à jour : ${newStatut}`, '🔄');
-  }, [setCourriers, fetchCourriers, showToast]);
-
-  const accuseReceipt = useCallback(async (courrierId, responsableId) => {
-    const respObj = responsables.find(r => r.id === responsableId);
-    if (!respObj) return false;
-
-    const now = new Date().toISOString();
-
-    const { error } = await supabase
-      .from('courriers')
-      .update({
-        statut: 'distribue',
-        decharge_par_id: respObj.id,
-        decharge_par_nom: respObj.nom,
-        date_distribution: now
-      })
-      .eq('id', courrierId);
-
-    if (error) {
-      showToast(`Échec de l'accusé de réception : ${error.message}`, '🚫');
+      showToast(errorMessage(error), '');
       return false;
     }
-
-    setCourriers(prev => prev.map(c => {
-      if (c.id === courrierId) {
-        return {
-          ...c,
-          statut: c.statut === 'reçu' ? 'distribué' : c.statut,
-          estDecharge: true,
-          dateDecharge: now,
-          dechargeParId: respObj.id,
-          dechargeParNom: respObj.nom
-        };
-      }
-      return c;
-    }));
-
-    if (fetchCourriers) {
-      await fetchCourriers();
-    }
-
-    showToast(`Accusé de réception signé pour le courrier par ${respObj.nom}`, '✍️');
+    if (fetchCourriers) await fetchCourriers();
+    showToast(`Status changed: ${statutLabel(newStatut)}`, '');
     return true;
-  }, [responsables, setCourriers, fetchCourriers, showToast]);
+  }, [fetchCourriers, showToast]);
+
+  // Confirmation de la reception : le responsable retape son mot de passe.
+  // Supabase Auth verifie le mot de passe et ouvre une session toute neuve ;
+  // la fonction decharger_courrier refuse si la session a plus de 2 minutes.
+  const confirmDischarge = useCallback(async (courrierId, password) => {
+    const { data: userData } = await supabase.auth.getUser();
+    const email = userData && userData.user ? userData.user.email : null;
+    if (!email) return { ok: false, message: 'Session not found. Sign in again.' };
+
+    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    if (authError) return { ok: false, message: 'Wrong password.' };
+
+    const { error } = await supabase.rpc('decharger_courrier', { p_courrier_id: courrierId });
+    if (error) return { ok: false, message: errorMessage(error) };
+
+    if (fetchCourriers) await fetchCourriers();
+    showToast('Receipt confirmed.', '');
+    return { ok: true };
+  }, [fetchCourriers, showToast]);
+
+  const transferCourrier = useCallback(async (courrierId, serviceId, motif) => {
+    const { error } = await supabase.rpc('transferer_courrier', {
+      p_courrier_id: courrierId,
+      p_service_id: serviceId,
+      p_motif: motif || null
+    });
+    if (error) {
+      showToast(errorMessage(error), '');
+      return false;
+    }
+    if (fetchCourriers) await fetchCourriers();
+    showToast('Mail transferred.', '');
+    return true;
+  }, [fetchCourriers, showToast]);
+
+  const fetchHistorique = useCallback(async (courrierId) => {
+    const { data, error } = await supabase
+      .from('historique_statuts')
+      .select('*')
+      .eq('courrier_id', courrierId)
+      .order('date_action', { ascending: true });
+    if (error) {
+      showToast('Cannot load the history.', '');
+      return [];
+    }
+    return data || [];
+  }, [showToast]);
 
   return {
     courriers,
     addCourrier,
     updateStatutCourrier,
-    accuseReceipt
+    confirmDischarge,
+    transferCourrier,
+    fetchHistorique
   };
 }

@@ -23,7 +23,7 @@ export function useServices() {
   const prepareDeleteServiceScope = useCallback((originServiceId, scopeRadio, selectedSiteIds = []) => {
     const operator = getCurrentSessionOperator();
     if (!operator) {
-      showToast('Action impossible : Vous devez être connecté avec un profil RAF ou PDG actif.', '🚫');
+      showToast('Action not possible: you must be signed in with an active Admin & Finance Manager or Director General profile.', '');
       return null;
     }
 
@@ -45,7 +45,7 @@ export function useServices() {
         unaffectedSites.push({
           siteId: sId,
           siteNom: siteObj ? siteObj.nom : sId,
-          reason: `aucun service actif nommé « ${originService.nom} » trouvé`
+          reason: `no active department named "${originService.nom}" found`
         });
       } else {
         const siteActiveServicesCount = services.filter(s => s.siteId === sId && s.actif !== false).length;

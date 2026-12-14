@@ -3,13 +3,21 @@ import { AuthContext } from '../context/AuthContext';
 import { DataContext } from '../context/DataContext';
 import { useCourriers } from '../hooks/useCourriers';
 import { supabase } from '../config/supabaseClient';
+import { statutLabel, statutClass, isLate, formatDate } from '../utils/statuts';
+import { PasswordConfirmModal } from '../components/modals/PasswordConfirmModal';
+import { TransferModal } from '../components/modals/TransferModal';
+import { MailHistoryModal } from '../components/modals/MailHistoryModal';
 
 export const ResponsableView = () => {
   const { userProfile, activeSiteId, activeResponsableId, getCurrentSessionOperator } = useContext(AuthContext);
   const { responsables, services, showToast } = useContext(DataContext);
-  const { courriers, accuseReceipt, updateStatutCourrier } = useCourriers();
+  const { courriers, confirmDischarge, updateStatutCourrier, transferCourrier, fetchHistorique } = useCourriers();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [listFilter, setListFilter] = useState('active');
+  const [confirmTarget, setConfirmTarget] = useState(null);
+  const [transferTarget, setTransferTarget] = useState(null);
+  const [historyTarget, setHistoryTarget] = useState(null);
 
   const operator = getCurrentSessionOperator();
   const activeResp = (userProfile && userProfile.role === 'responsable' && userProfile.actif !== false)
@@ -21,7 +29,6 @@ export const ResponsableView = () => {
     ? services.find(s => s.id === respServiceId)
     : (services.find(s => s.siteId === activeSiteId && s.actif !== false) || services[0] || null);
 
-  // Courriers multi-services rattachés au service du responsable
   const serviceCourriers = respService
     ? courriers.filter(c => c.siteId === activeSiteId && c.serviceIds.includes(respService.id))
     : [];
@@ -29,7 +36,13 @@ export const ResponsableView = () => {
   const pendingSignatureCourriers = serviceCourriers.filter(c => !c.estDecharge);
 
   const activeCourriers = serviceCourriers
-    .filter(c => c.estDecharge && c.statut !== 'traité')
+    .filter(c => c.estDecharge)
+    .filter(c => {
+      if (listFilter === 'active') return c.statut === 'distribue' || c.statut === 'en_cours';
+      if (listFilter === 'traite') return c.statut === 'traite';
+      if (listFilter === 'archive') return c.statut === 'archive';
+      return true;
+    })
     .filter(c => {
       if (!searchQuery.trim()) return true;
       const q = searchQuery.trim().toLowerCase();
@@ -37,23 +50,9 @@ export const ResponsableView = () => {
       return haystack.includes(q);
     });
 
-  const handleSignAccuse = (courrierId) => {
-    if (!activeResp) {
-      showToast('Action impossible : Aucun responsable actif connecté.', '🚫');
-      return;
-    }
-    accuseReceipt(courrierId, activeResp.id);
-  };
-
-  function formatDateShort(isoString) {
-    if (!isoString) return '—';
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
-      return isoString;
-    }
-  }
+  const otherServices = respService
+    ? services.filter(s => s.siteId === activeSiteId && s.actif !== false && s.id !== respService.id)
+    : [];
 
   async function handleViewFichier(fichierPath) {
     if (!fichierPath) return;
@@ -62,21 +61,21 @@ export const ResponsableView = () => {
       .createSignedUrl(fichierPath, 60);
 
     if (error || !data?.signedUrl) {
-      showToast('Impossible d\'ouvrir le fichier joint.', '🚫');
+      showToast('Cannot open the file.', '');
       return;
     }
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
   function FichierButton({ fichier }) {
-    if (!fichier) return <span className="text-muted" style={{ fontSize: '0.8rem' }}>—</span>;
+    if (!fichier) return <span className="text-muted" style={{ fontSize: '0.92rem' }}>—</span>;
     return (
       <button
         type="button"
         className="btn btn-secondary btn-small"
         onClick={() => handleViewFichier(fichier)}
       >
-        📎 Voir
+        View
       </button>
     );
   }
@@ -85,33 +84,32 @@ export const ResponsableView = () => {
     <div className="dashboard-view active">
       <div className="view-header">
         <div>
-          <h2>👔 Vue Responsable — Service {respService ? respService.nom : '—'}</h2>
-          <p className="view-subtitle">Accusé de réception des plis remis et traitement interne du courrier du service.</p>
+          <h2>Department Manager{respService ? ' (' + respService.nom + ')' : ''}</h2>
+          <p className="view-subtitle">Confirm the mail delivered to your department and handle it.</p>
         </div>
       </div>
 
       {!activeResp ? (
         <div className="card-panel alert-notice-banner">
-          ⚠️ Aucun responsable connecté sur ce site. Veuillez vérifier la connexion du compte.
+          No manager is signed in.
         </div>
       ) : (
         <>
-          {/* Unsigned Courriers Alert Section */}
           {pendingSignatureCourriers.length > 0 && (
             <div className="card-panel" style={{ marginBottom: '1.5rem', borderLeft: '4px solid var(--color-warning)' }}>
-              <h3>✍️ Remises de Courriers à Signer ({pendingSignatureCourriers.length})</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
-                L'agent a déposé des courriers à l'attention de votre service. Confirmez la réception physique ci-dessous :
+              <h3>Mail to confirm ({pendingSignatureCourriers.length})</h3>
+              <p style={{ fontSize: '0.92rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
+                The agent has brought mail for your department. Confirm that you received it:
               </p>
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Cotation</th>
-                      <th>Objet</th>
-                      <th>Expéditeur</th>
-                      <th>Agent Déposant</th>
-                      <th>Fichier</th>
+                      <th>Code</th>
+                      <th>Subject</th>
+                      <th>Sender</th>
+                      <th>Agent</th>
+                      <th>File</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -127,9 +125,9 @@ export const ResponsableView = () => {
                           <button
                             type="button"
                             className="btn btn-sm btn-success"
-                            onClick={() => handleSignAccuse(c.id)}
+                            onClick={() => setConfirmTarget(c)}
                           >
-                            ✍️ Signer l'Accusé de Réception
+                            Confirm receipt
                           </button>
                         </td>
                       </tr>
@@ -140,15 +138,22 @@ export const ResponsableView = () => {
             </div>
           )}
 
-          {/* Active Courriers Table */}
           <div className="card-panel">
-            <h3>📋 Courriers en cours de traitement ({activeCourriers.length})</h3>
+            <div className="flex-between" style={{ marginBottom: '1rem' }}>
+              <h3>Mail in my department ({activeCourriers.length})</h3>
+              <div className="filter-pills">
+                <button type="button" className={`pill-filter ${listFilter === 'active' ? 'active' : ''}`} onClick={() => setListFilter('active')}>To handle</button>
+                <button type="button" className={`pill-filter ${listFilter === 'traite' ? 'active' : ''}`} onClick={() => setListFilter('traite')}>Done</button>
+                <button type="button" className={`pill-filter ${listFilter === 'archive' ? 'active' : ''}`} onClick={() => setListFilter('archive')}>Archived</button>
+                <button type="button" className={`pill-filter ${listFilter === 'all' ? 'active' : ''}`} onClick={() => setListFilter('all')}>All</button>
+              </div>
+            </div>
 
             <div className="form-group" style={{ marginBottom: '1rem' }}>
               <input
                 type="text"
                 className="form-control"
-                placeholder="🔎 Rechercher par cotation, expéditeur ou objet..."
+                placeholder="Search by code, sender or subject..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -158,55 +163,68 @@ export const ResponsableView = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Cotation</th>
-                    <th>Objet</th>
-                    <th>Expéditeur</th>
-                    <th>Statut Actuel</th>
-                    <th>Commentaire / Instruction</th>
-                    <th>Fichier</th>
-                    <th>Changer le Statut</th>
+                    <th>Code</th>
+                    <th>Subject</th>
+                    <th>Sender</th>
+                    <th>Status</th>
+                    <th>Deadline</th>
+                    <th>File</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {activeCourriers.length === 0 ? (
                     <tr>
                       <td colSpan="7" className="empty-state">
-                        Aucun courrier en cours de traitement dans ce service.
+                        No mail in your department.
                       </td>
                     </tr>
                   ) : (
                     activeCourriers.map(c => (
-                      <tr key={c.id}>
+                      <tr key={c.id} className={isLate(c) ? 'row-overdue' : ''}>
                         <td>
                           <strong>{c.cotation}</strong><br />
-                          <small className="text-muted">{formatDateShort(c.dateReception)}</small>
+                          <small className="text-muted">{formatDate(c.dateReception)}</small>
                         </td>
-                        <td>{c.objet || <span className="text-muted">—</span>}</td>
+                        <td>
+                          {c.objet || <span className="text-muted">—</span>}
+                          {c.commentaire ? <><br /><small className="text-muted">{c.commentaire}</small></> : null}
+                        </td>
                         <td>{c.expediteur}</td>
                         <td>
-                          <span className={`status-pill status-${c.statut === 'reçu' ? 'recu' : c.statut === 'distribué' ? 'distribue' : 'traite'}`}>
-                            ● {c.statut.toUpperCase()}
+                          <span className={`status-pill ${statutClass(c.statut)}`}>
+                            {statutLabel(c.statut)}
                           </span>
                         </td>
                         <td>
-                          <span style={{ fontSize: '0.85rem' }}>{c.commentaire || '—'}</span>
+                          {formatDate(c.echeance)}
+                          {isLate(c) && <span className="late-tag">Late</span>}
                         </td>
                         <td><FichierButton fichier={c.fichier} /></td>
                         <td>
-                          <div className="btn-group-inline">
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-outline-primary"
-                              onClick={() => updateStatutCourrier(c.id, 'en cours')}
-                            >
-                              ⏳ En cours
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-success"
-                              onClick={() => updateStatutCourrier(c.id, 'traité')}
-                            >
-                              ✅ Classer Traité
+                          <div className="btn-group-wrap">
+                            {c.statut === 'distribue' && (
+                              <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => updateStatutCourrier(c.id, 'en_cours')}>
+                                Start
+                              </button>
+                            )}
+                            {(c.statut === 'distribue' || c.statut === 'en_cours') && (
+                              <>
+                                <button type="button" className="btn btn-sm btn-success" onClick={() => updateStatutCourrier(c.id, 'traite')}>
+                                  Mark as done
+                                </button>
+                                <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setTransferTarget(c)}>
+                                  Transfer
+                                </button>
+                              </>
+                            )}
+                            {c.statut === 'traite' && (
+                              <button type="button" className="btn btn-sm btn-secondary" onClick={() => updateStatutCourrier(c.id, 'archive')}>
+                                Archive
+                              </button>
+                            )}
+                            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setHistoryTarget(c)}>
+                              History
                             </button>
                           </div>
                         </td>
@@ -219,6 +237,26 @@ export const ResponsableView = () => {
           </div>
         </>
       )}
+
+      <PasswordConfirmModal
+        isOpen={!!confirmTarget}
+        courrier={confirmTarget}
+        onConfirm={confirmDischarge}
+        onClose={() => setConfirmTarget(null)}
+      />
+      <TransferModal
+        isOpen={!!transferTarget}
+        courrier={transferTarget}
+        services={otherServices}
+        onConfirm={transferCourrier}
+        onClose={() => setTransferTarget(null)}
+      />
+      <MailHistoryModal
+        isOpen={!!historyTarget}
+        courrier={historyTarget}
+        loadHistory={fetchHistorique}
+        onClose={() => setHistoryTarget(null)}
+      />
     </div>
   );
 };

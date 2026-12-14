@@ -21,7 +21,7 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   const activeSiteObj = sites?.find(s => s.id === activeSiteId);
-  const siteName = activeSiteObj ? activeSiteObj.nom : (activeSiteId || 'Site actif');
+  const siteName = activeSiteObj ? activeSiteObj.nom : (activeSiteId || 'Active site');
 
   const handleToggleSite = (siteId) => {
     setSelectedSiteIds(prev =>
@@ -38,14 +38,14 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
     const operator = getCurrentSessionOperator();
 
     if (!nom.trim()) {
-      showToast('Veuillez saisir un nom de service.', '⚠️');
+      showToast('Enter the department name.', '');
       return;
     }
 
     const targetSiteIds = activeSiteId ? [activeSiteId] : selectedSiteIds;
 
     if (targetSiteIds.length === 0) {
-      showToast('Veuillez sélectionner au moins un site pour ce service.', '⚠️');
+      showToast('Choose at least one site.', '');
       return;
     }
 
@@ -64,11 +64,11 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
         .select();
 
       if (error) {
-        showToast(`Erreur lors de la création du service : ${error.message}`, '❌');
+        showToast(`Could not create the department: ${error.message}`, '');
         return;
       }
       if (!data || data.length === 0) {
-        showToast('Erreur lors de la création du service : Aucune donnée retournée par Supabase.', '❌');
+        showToast('Department not created.', '');
         return;
       }
 
@@ -88,10 +88,10 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
       }
 
       const siteWord = data.length > 1 ? `${data.length} sites` : '1 site';
-      showToast(`Service « ${nom.trim()} » créé avec succès sur ${siteWord}.`, '🏢');
+      showToast(`Department "${nom.trim()}" created on ${siteWord}.`, '');
       onClose();
     } catch (err) {
-      showToast(`Erreur lors de la création du service : ${err.message || 'Erreur réseau/inconnue'}`, '❌');
+      showToast(`Could not create the department: ${err.message || 'network error'}`, '');
     } finally {
       setLoading(false);
     }
@@ -101,12 +101,12 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h3>🏢 Nouveau Service</h3>
+          <h3>New department</h3>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label>Site(s) de rattachement *</label>
+              <label>Site(s) *</label>
               {activeSiteId ? (
                 <input
                   type="text"
@@ -114,13 +114,13 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
                   value={siteName}
                   readOnly
                   disabled
-                  style={{ backgroundColor: '#f1f5f9', cursor: 'not-allowed' }}
+                  style={{ backgroundColor: '#f2f3f5', cursor: 'not-allowed' }}
                 />
               ) : (
                 <>
                   <div className="multi-select-box">
                     {(sites || []).length === 0 ? (
-                      <span className="text-muted" style={{ fontSize: '0.8rem' }}>Aucun site disponible</span>
+                      <span className="text-muted" style={{ fontSize: '0.92rem' }}>No site available</span>
                     ) : (
                       sites.map(s => (
                         <label key={s.id} className="checkbox-pill">
@@ -140,24 +140,24 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
                     style={{ marginTop: '0.4rem' }}
                     onClick={handleSelectAllSites}
                   >
-                    Tout sélectionner ({(sites || []).length} sites)
+                    Select all ({(sites || []).length} sites)
                   </button>
                   <small className="text-muted" style={{ display: 'block', marginTop: '0.3rem' }}>
-                    Coche plusieurs sites pour créer le même service partout en une seule fois.
+                    Tick several sites to create the same department on each.
                   </small>
                 </>
               )}
             </div>
 
             <div className="form-group">
-              <label htmlFor="modal-service-name">Nom du service *</label>
+              <label htmlFor="modal-service-name">Name *</label>
               <input
                 type="text"
                 id="modal-service-name"
                 className="form-control"
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
-                placeholder="Ex: Caisse, Logistique & Approvisionnement..."
+                placeholder="e.g. Cashier, Logistics & Supply..."
                 required
                 autoFocus
               />
@@ -166,10 +166,10 @@ export const CreateServiceModal = ({ isOpen, onClose }) => {
 
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
-              Annuler
+              Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Création en cours...' : 'Créer le service'}
+              {loading ? 'Creating...' : 'Create'}
             </button>
           </div>
         </form>

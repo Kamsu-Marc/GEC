@@ -26,9 +26,9 @@ const INITIAL_SERVICES = [
 ];
 
 const INITIAL_TYPES_COURRIER = [
-  { id: 'administratif', label: '📄 Administratif' },
-  { id: 'financier', label: '💶 Financier' },
-  { id: 'technique', label: '🔧 Technique' }
+  { id: 'administratif', label: 'Administrative' },
+  { id: 'financier', label: 'Financial' },
+  { id: 'technique', label: 'Technical' }
 ];
 
 const INITIAL_RESPONSABLES = [
@@ -67,7 +67,7 @@ const INITIAL_COURRIERS = [
     type: 'administratif',
     cotation: 'URSSAF-2026-0142',
     dateReception: hoursAgoISO(120),
-    statut: 'reçu',
+    statut: 'recu',
     commentaire: 'Vérifier la déclaration du T1 avec la comptabilité',
     fichier: 'attestation_urssaf.pdf',
     agentId: 'agent-1',
@@ -85,7 +85,7 @@ const INITIAL_COURRIERS = [
     type: 'financier',
     cotation: 'BP-RELEVE-JAN',
     dateReception: hoursAgoISO(96),
-    statut: 'distribué',
+    statut: 'distribue',
     commentaire: 'Relevé mensuel de compte principal',
     fichier: 'releve_janvier.pdf',
     agentId: 'agent-1',
@@ -121,7 +121,7 @@ const INITIAL_COURRIERS = [
     type: 'administratif',
     cotation: 'MINECO-DG-2026-07',
     dateReception: hoursAgoISO(54),
-    statut: 'reçu',
+    statut: 'recu',
     commentaire: 'Urgent à faire lire par la direction',
     fichier: 'circulaire_ministere.pdf',
     agentId: 'agent-1',
@@ -139,7 +139,7 @@ const INITIAL_COURRIERS = [
     type: 'administratif',
     cotation: 'CPAM-AT-445',
     dateReception: hoursAgoISO(40),
-    statut: 'distribué',
+    statut: 'distribue',
     commentaire: '',
     fichier: 'arret_travail.pdf',
     agentId: 'agent-1',
@@ -157,7 +157,7 @@ const INITIAL_COURRIERS = [
     type: 'financier',
     cotation: 'DGFIP-TAXE-2026',
     dateReception: hoursAgoISO(18),
-    statut: 'reçu',
+    statut: 'recu',
     commentaire: '',
     fichier: 'avis_imposition.pdf',
     agentId: 'agent-2',
@@ -175,7 +175,7 @@ const INITIAL_COURRIERS = [
     type: 'administratif',
     cotation: 'FT-ATTEST-991',
     dateReception: hoursAgoISO(6),
-    statut: 'reçu',
+    statut: 'recu',
     commentaire: '',
     fichier: null,
     agentId: 'agent-1',
@@ -217,7 +217,7 @@ export const DataProvider = ({ children }) => {
         console.warn('[DataContext] Notice chargement services Supabase:', error.message);
         return;
       }
-      if (data && data.length > 0) {
+      if (data) {
         const mappedServices = data.map(s => ({
           id: s.id,
           siteId: s.site_id || s.siteId,
@@ -240,7 +240,7 @@ export const DataProvider = ({ children }) => {
         console.warn('[DataContext] Notice chargement utilisateurs Supabase:', error.message);
         return;
       }
-      if (data && data.length > 0) {
+      if (data) {
         const mappedUsers = data.map(u => ({
           id: u.id,
           nom: u.nom,
@@ -285,18 +285,22 @@ export const DataProvider = ({ children }) => {
         console.warn('[DataContext] Impossible de lire courrier_services:', csErr);
       }
 
-      if (courriersData && courriersData.length > 0) {
+      if (courriersData) {
         const mappedCourriers = courriersData.map(c => ({
           id: c.id,
           cotation: c.cotation || '',
-          statut: c.statut === 'recu' ? 'reçu' : c.statut === 'distribue' ? 'distribué' : (c.statut || 'reçu'),
+          statut: c.statut || 'recu',
           agentId: c.agent_id || c.agentId,
           agentNom: c.agent_nom || c.agentNom,
           dateReception: c.date_reception || c.dateReception || c.created_at,
           dechargeParId: c.decharge_par_id || c.dechargeParId || null,
           dechargeParNom: c.decharge_par_nom || c.dechargeParNom || null,
           dateDecharge: c.date_distribution || c.dateDecharge || null,
-          estDecharge: c.statut === 'distribue' || c.statut === 'distribué' || !!c.decharge_par_id,
+          estDecharge: (c.statut || 'recu') !== 'recu',
+          echeance: c.echeance || null,
+          dateTraitement: c.date_traitement || null,
+          dateArchivage: c.date_archivage || null,
+          dechargeMethode: c.decharge_methode || null,
                     objet: c.objet || '',
           expediteur: c.expediteur || 'Expéditeur',
           type: c.type || 'administratif',
@@ -319,7 +323,7 @@ export const DataProvider = ({ children }) => {
         console.warn('[DataContext] Notice chargement sites Supabase:', error.message);
         return;
       }
-      if (data && data.length > 0) {
+      if (data) {
         const mappedSites = data.map(s => ({
           id: s.id,
           nom: s.nom,

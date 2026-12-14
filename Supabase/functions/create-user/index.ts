@@ -15,7 +15,6 @@ Deno.serve(async (req) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    console.log("DEBUG:", { url: SUPABASE_URL, anonKeyLength: SUPABASE_ANON_KEY?.length, serviceKeyLength: SUPABASE_SERVICE_ROLE_KEY?.length });
 
     // Client "identité de l'appelant" : sert uniquement à vérifier QUI appelle
     const authHeader = req.headers.get("Authorization") ?? "";

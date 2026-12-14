@@ -10,7 +10,6 @@ export const Toast = () => {
     <div id="toast-container">
       {toasts.map(t => (
         <div key={t.id} className="toast-message">
-          <span style={{ fontSize: '1.1rem' }}>{t.icon}</span>
           <span>{t.msg}</span>
         </div>
       ))}

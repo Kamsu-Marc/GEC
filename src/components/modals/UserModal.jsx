@@ -43,20 +43,20 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
     e.preventDefault();
     const operator = getCurrentSessionOperator();
     if (!operator) {
-      showToast('Action impossible : session non identifiée.', '🚫');
+      showToast('You are not signed in.', '');
       return;
     }
 
     if (!nom.trim()) {
-      showToast('Veuillez saisir un nom complet.', '⚠️');
+      showToast('Enter the full name.', '');
       return;
     }
     if (roleNeedsSite && !siteId) {
-      showToast('Veuillez sélectionner un site pour ce rôle.', '⚠️');
+      showToast('Choose a site.', '');
       return;
     }
     if (roleNeedsService && !serviceId) {
-      showToast('Veuillez sélectionner un service pour le responsable.', '⚠️');
+      showToast('Choose a department.', '');
       return;
     }
 
@@ -80,18 +80,18 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
           .eq('id', editUserData.id);
 
         if (error) {
-          showToast(`Erreur lors de la modification : ${error.message}`, '❌');
+          showToast(`Could not update the account: ${error.message}`, '');
           return;
         }
 
-        showToast(`Compte de "${nom.trim()}" mis à jour par ${operator.nom}.`, '✏️');
+        showToast(`Account "${nom.trim()}" updated by ${operator.nom}.`, '');
       } else {
         if (!email.trim()) {
-          showToast('Veuillez saisir un email de connexion.', '⚠️');
+          showToast('Enter the email.', '');
           return;
         }
         if (!password || password.length < 6) {
-          showToast('Le mot de passe doit contenir au moins 6 caractères.', '⚠️');
+          showToast('The password must have at least 6 characters.', '');
           return;
         }
 
@@ -107,15 +107,15 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
         });
 
         if (error) {
-          showToast(`Erreur lors de la création du compte : ${error.message}`, '❌');
+          showToast(`Could not create the account: ${error.message}`, '');
           return;
         }
         if (data?.error) {
-          showToast(`Erreur lors de la création du compte : ${data.error}`, '❌');
+          showToast(`Could not create the account: ${data.error}`, '');
           return;
         }
 
-        showToast(`Compte "${nom.trim()}" créé avec succès par ${operator.nom}.`, '👤');
+        showToast(`Account "${nom.trim()}" created by ${operator.nom}.`, '');
       }
 
       if (fetchUtilisateurs) {
@@ -123,7 +123,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
       }
       onClose();
     } catch (err) {
-      showToast(`Erreur inattendue : ${err.message || 'Erreur inconnue'}`, '❌');
+      showToast(`Error: ${err.message || 'Unknown error'}`, '');
     } finally {
       setLoading(false);
     }
@@ -133,12 +133,12 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h3>{isEditing ? `✏️ Modifier le Compte (${editUserData.nom})` : '👤 Nouveau Compte Utilisateur'}</h3>
+          <h3>{isEditing ? `Edit Account (${editUserData.nom})` : 'New account'}</h3>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label htmlFor="modal-user-role">Rôle de l'utilisateur *</label>
+              <label htmlFor="modal-user-role">Role *</label>
               <select
                 id="modal-user-role"
                 className="form-control"
@@ -147,20 +147,20 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                 disabled={isEditing}
                 required
               >
-                <option value="agent">Agent Courrier</option>
-                <option value="responsable">Responsable de Service</option>
-                <option value="raf">Responsable Admin &amp; Financier (RAF)</option>
-                <option value="pdg">PDG (Direction Générale)</option>
-                <option value="admin">Admin du Système</option>
+                <option value="agent">Mail Agent</option>
+                <option value="responsable">Department Manager</option>
+                <option value="raf">Admin &amp; Finance Manager</option>
+                <option value="pdg">Director General</option>
+                <option value="admin">Administrator</option>
               </select>
               {isEditing && (
-                <small className="text-muted">Le rôle ne peut pas être changé après création.</small>
+                <small className="text-muted">The role cannot be changed later.</small>
               )}
             </div>
 
             {roleNeedsSite && (
               <div className="form-group">
-                <label htmlFor="modal-user-site">Site de rattachement *</label>
+                <label htmlFor="modal-user-site">Site *</label>
                 <select
                   id="modal-user-site"
                   className="form-control"
@@ -168,7 +168,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                   onChange={(e) => setSiteId(e.target.value)}
                   required
                 >
-                  <option value="">-- Sélectionner un site --</option>
+                  <option value="">Choose a site</option>
                   {sites.map(s => (
                     <option key={s.id} value={s.id}>{s.nom}</option>
                   ))}
@@ -178,7 +178,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
 
             {roleNeedsService && (
               <div className="form-group">
-                <label htmlFor="modal-user-service">Service géré *</label>
+                <label htmlFor="modal-user-service">Department *</label>
                 <select
                   id="modal-user-service"
                   className="form-control"
@@ -186,7 +186,7 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
                   onChange={(e) => setServiceId(e.target.value)}
                   required
                 >
-                  <option value="">-- Sélectionner un service --</option>
+                  <option value="">Choose a department</option>
                   {siteServices.map(s => (
                     <option key={s.id} value={s.id}>{s.nom}</option>
                   ))}
@@ -195,14 +195,14 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
             )}
 
             <div className="form-group">
-              <label htmlFor="modal-user-name">Nom complet *</label>
+              <label htmlFor="modal-user-name">Full Name *</label>
               <input
                 type="text"
                 id="modal-user-name"
                 className="form-control"
                 value={nom}
                 onChange={(e) => setNom(e.target.value)}
-                placeholder="Ex: Jean Dupont"
+                placeholder="e.g. John Doe"
                 required
               />
             </div>
@@ -210,38 +210,38 @@ export const UserModal = ({ isOpen, onClose, editUserData = null }) => {
             {!isEditing && (
               <>
                 <div className="form-group">
-                  <label htmlFor="modal-user-email">Email de connexion *</label>
+                  <label htmlFor="modal-user-email">Email *</label>
                   <input
                     type="email"
                     id="modal-user-email"
                     className="form-control"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Ex: jean.dupont@panzani.cm"
+                    placeholder="e.g. john.doe@panzani.cm"
                     required
                   />
                 </div>
                 <div className="form-group">
-                  <label htmlFor="modal-user-password">Mot de passe temporaire *</label>
+                  <label htmlFor="modal-user-password">Temporary password *</label>
                   <input
                     type="text"
                     id="modal-user-password"
                     className="form-control"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Au moins 6 caractères"
+                    placeholder="At least 6 characters"
                     required
                   />
-                  <small className="text-muted">L'utilisateur devra le changer à sa première connexion.</small>
+                  <small className="text-muted">The user must change it at the first login.</small>
                 </div>
               </>
             )}
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>Annuler</button>
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Enregistrement...' : (isEditing ? 'Enregistrer les modifications' : 'Créer le compte')}
+              {loading ? 'Saving...' : (isEditing ? 'Save Changes' : 'Create Account')}
             </button>
           </div>
         </form>

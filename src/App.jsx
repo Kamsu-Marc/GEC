@@ -2,6 +2,7 @@ import React, { useState, useContext } from 'react';
 import { AuthProvider, AuthContext } from './context/AuthContext';
 import { DataProvider, DataContext } from './context/DataContext';
 import { OfflineProvider } from './context/OfflineContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { Header } from './components/common/Header';
 import { Toast } from './components/common/Toast';
 import { AgentView } from './views/AgentView';
@@ -26,27 +27,20 @@ function MainAppContent() {
   const { prepareDeleteServiceScope, executeDirectDeactivation, executeReallocationAndDeactivation } = useServices();
   const { getCurrentSessionOperator } = useAuth();
 
-  // User Modal State
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [editUserData, setEditUserData] = useState(null);
 
-  // History Modal State
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyTitle, setHistoryTitle] = useState('');
   const [historyList, setHistoryList] = useState([]);
   const [historyCurrentStatus, setHistoryCurrentStatus] = useState('Actif');
 
-  // Service Creation Modal State
   const [isCreateServiceModalOpen, setIsCreateServiceModalOpen] = useState(false);
-
-  // Site Creation Modal State
   const [isCreateSiteModalOpen, setIsCreateSiteModalOpen] = useState(false);
 
-  // Service Scope Deletion State
   const [isDeleteScopeModalOpen, setIsDeleteScopeModalOpen] = useState(false);
   const [targetService, setTargetService] = useState(null);
 
-  // Multi-site Reallocation State
   const [isReallocationModalOpen, setIsReallocationModalOpen] = useState(false);
   const [pendingReallocationData, setPendingReallocationData] = useState(null);
 
@@ -88,7 +82,7 @@ function MainAppContent() {
 
     if (reallocSites.length === 0) {
       executeDirectDeactivation(directSites, operator);
-      showToast(`Service « ${originServiceName} » désactivé avec succès sur les sites cibles.`, '🗑️');
+      showToast(`Department "${originServiceName}" deactivated successfully on the selected sites.`, '');
     } else {
       setPendingReallocationData(analysis);
       setIsReallocationModalOpen(true);
@@ -103,7 +97,7 @@ function MainAppContent() {
     executeReallocationAndDeactivation(reallocSelections, directSites, operator);
     setIsReallocationModalOpen(false);
     setPendingReallocationData(null);
-    showToast(`Service « ${originServiceName} » réaffecté et désactivé avec succès.`, '🔀');
+    showToast(`Department "${originServiceName}" reassigned and deactivated successfully.`, '');
   };
 
   return (
@@ -127,7 +121,6 @@ function MainAppContent() {
         )}
       </main>
 
-      {/* Modals */}
       <UserModal
         isOpen={isUserModalOpen}
         onClose={() => setIsUserModalOpen(false)}
@@ -202,13 +195,15 @@ function AppContentWrapper() {
 
 export function App() {
   return (
-    <OfflineProvider>
-      <DataProvider>
-        <AuthProvider>
-          <AppContentWrapper />
-        </AuthProvider>
-      </DataProvider>
-    </OfflineProvider>
+    <LanguageProvider>
+      <OfflineProvider>
+        <DataProvider>
+          <AuthProvider>
+            <AppContentWrapper />
+          </AuthProvider>
+        </DataProvider>
+      </OfflineProvider>
+    </LanguageProvider>
   );
 }
 

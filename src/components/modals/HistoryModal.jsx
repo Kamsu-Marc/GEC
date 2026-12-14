@@ -1,16 +1,13 @@
 import React from 'react';
 
-export const HistoryModal = ({ isOpen, onClose, title, historyList = [], currentStatus = 'Actif' }) => {
+export const HistoryModal = ({ isOpen, onClose, title, historyList = [], currentStatus = 'Active' }) => {
   if (!isOpen) return null;
 
   function formatDateFull(isoString) {
     if (!isoString) return '—';
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit'
-      });
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
     } catch (e) {
       return isoString;
     }
@@ -20,13 +17,13 @@ export const HistoryModal = ({ isOpen, onClose, title, historyList = [], current
     <div className="modal-backdrop">
       <div className="modal-card" style={{ maxWidth: '580px' }}>
         <div className="modal-header">
-          <h3>{title || '📜 Historique des Statuts'}</h3>
+          <h3>{title || 'Status History'}</h3>
         </div>
         <div className="modal-body">
           {historyList.length === 0 ? (
             <div className="empty-state" style={{ padding: '1.5rem 0' }}>
-              Aucune modification de statut enregistrée.<br />
-              <small className="text-muted">Statut actuel : {currentStatus}</small>
+              No status change recorded.<br />
+              <small className="text-muted">Current status: {currentStatus}</small>
             </div>
           ) : (
             <div className="table-responsive">
@@ -34,21 +31,21 @@ export const HistoryModal = ({ isOpen, onClose, title, historyList = [], current
                 <thead>
                   <tr>
                     <th>Action</th>
-                    <th>Date &amp; Heure</th>
-                    <th>Effectué par</th>
+                    <th>Date</th>
+                    <th>Done by</th>
                   </tr>
                 </thead>
                 <tbody>
                   {historyList.slice().reverse().map((h, idx) => {
                     const isDesact = h.action === 'desactivation';
                     const actionBadge = isDesact
-                      ? <span className="status-pill status-recu" style={{ background: '#fef2f2', color: '#dc2626' }}>🔒 Désactivation</span>
-                      : <span className="status-pill status-recu" style={{ background: '#ecfdf5', color: '#059669' }}>🔄 Réactivation</span>;
+                      ? <span className="status-pill status-recu" style={{ background: '#ffffff', color: '#b3261e' }}>Deactivation</span>
+                      : <span className="status-pill status-recu" style={{ background: '#ffffff', color: '#2e7d32' }}>Reactivation</span>;
                     return (
                       <tr key={idx}>
                         <td>{actionBadge}</td>
                         <td>{formatDateFull(h.date)}</td>
-                        <td><strong>{h.parNom || 'Non renseigné'}</strong></td>
+                        <td><strong>{h.parNom || 'Not specified'}</strong></td>
                       </tr>
                     );
                   })}
@@ -58,7 +55,7 @@ export const HistoryModal = ({ isOpen, onClose, title, historyList = [], current
           )}
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Fermer</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>

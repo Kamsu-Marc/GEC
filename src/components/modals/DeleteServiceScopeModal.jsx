@@ -17,7 +17,7 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
   const handleSubmit = (e) => {
     e.preventDefault();
     if (scopeOption === 'selected' && selectedSiteIds.length === 0) {
-      alert('Veuillez sélectionner au moins un site.');
+      alert('Choose at least one site.');
       return;
     }
     onSubmitScope(scopeOption, selectedSiteIds);
@@ -27,12 +27,12 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
     <div className="modal-backdrop">
       <div className="modal-card">
         <div className="modal-header">
-          <h3>🗑️ Désactiver le service « {targetService.nom} »</h3>
+          <h3>Deactivate department "{targetService.nom}"</h3>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-              Veuillez sélectionner le périmètre d'application de cette désactivation :
+              Where do you want to deactivate it?
             </p>
             <div className="radio-group-vertical">
               <label className="radio-pill">
@@ -43,7 +43,7 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
                   checked={scopeOption === 'current'}
                   onChange={() => setScopeOption('current')}
                 />
-                <span>Uniquement sur le site actuel ({targetService.siteId})</span>
+                <span>Current site only ({targetService.siteId})</span>
               </label>
 
               <label className="radio-pill">
@@ -54,7 +54,7 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
                   checked={scopeOption === 'all'}
                   onChange={() => setScopeOption('all')}
                 />
-                <span>Sur tous les sites du réseau ({sites.length} sites)</span>
+                <span>All sites in the network ({sites.length} sites)</span>
               </label>
 
               <label className="radio-pill">
@@ -65,7 +65,7 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
                   checked={scopeOption === 'selected'}
                   onChange={() => setScopeOption('selected')}
                 />
-                <span>Sélectionner des sites spécifiques...</span>
+                <span>Choose sites...</span>
               </label>
             </div>
 
@@ -85,8 +85,8 @@ export const DeleteServiceScopeModal = ({ isOpen, onClose, targetService, onSubm
             )}
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button>
-            <button type="submit" className="btn btn-danger">Continuer</button>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn btn-danger">Continue</button>
           </div>
         </form>
       </div>

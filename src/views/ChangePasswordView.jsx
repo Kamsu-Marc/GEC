@@ -15,11 +15,11 @@ export function ChangePasswordView() {
     setErrorMsg('');
 
     if (newPassword.length < 6) {
-      setErrorMsg('Le mot de passe doit contenir au moins 6 caractères.');
+      setErrorMsg('The password must have at least 6 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setErrorMsg('Les deux mots de passe ne correspondent pas.');
+      setErrorMsg('The two passwords do not match.');
       return;
     }
 
@@ -30,7 +30,7 @@ export function ChangePasswordView() {
       });
 
       if (updateError) {
-        setErrorMsg('Erreur : ' + updateError.message);
+        setErrorMsg('Error: ' + updateError.message);
         setIsSubmitting(false);
         return;
       }
@@ -41,141 +41,71 @@ export function ChangePasswordView() {
         .eq('auth_user_id', userProfile.auth_user_id);
 
       if (dbError) {
-        setErrorMsg('Mot de passe changé mais erreur de mise à jour du profil : ' + dbError.message);
+        setErrorMsg('Password changed, but the profile was not updated: ' + dbError.message);
         setIsSubmitting(false);
         return;
       }
 
       window.location.reload();
     } catch (err) {
-      setErrorMsg('Erreur inattendue : ' + err.message);
+      setErrorMsg('Error: ' + err.message);
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-      padding: '1.5rem'
-    }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '440px',
-        background: '#ffffff',
-        borderRadius: '16px',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
-        padding: '2.5rem 2rem',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🔐</div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-            Changement de mot de passe requis
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: '#64748b', margin: 0 }}>
-            Pour des raisons de sécurité, veuillez définir un nouveau mot de passe avant de continuer.
-          </p>
+    <div className="login-page">
+      <div className="login-box">
+        <div className="login-box-title">
+          <h2>Change your password</h2>
+          <p>Choose a new password to continue.</p>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', color: '#334155', marginBottom: '0.5rem' }}>
-              Nouveau mot de passe
-            </label>
-            <div style={{ position: 'relative' }}>
+        <div className="login-box-body">
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label htmlFor="new-password">New password</label>
+              <div className="password-row">
+                <input
+                  id="new-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className="form-control"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={isSubmitting}
+                  required
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm"
+                  onClick={() => setShowPassword(!showPassword)}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="confirm-password">Confirm password</label>
               <input
+                id="confirm-password"
                 type={showPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                className="form-control"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={isSubmitting}
                 required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem 2.75rem 0.75rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.95rem',
-                  boxSizing: 'border-box'
-                }}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '0.75rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: '1.1rem',
-                  color: '#64748b'
-                }}
-                title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-              >
-                {showPassword ? '🙈' : '👁️'}
-              </button>
             </div>
-          </div>
 
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', color: '#334155', marginBottom: '0.5rem' }}>
-              Confirmer le mot de passe
-            </label>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              disabled={isSubmitting}
-              required
-              style={{
-                width: '100%',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.95rem',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
+            {errorMsg && <div className="login-error">{errorMsg}</div>}
 
-          {errorMsg && (
-            <div style={{
-              background: '#fef2f2',
-              border: '1px solid #fca5a5',
-              borderRadius: '8px',
-              padding: '0.75rem 1rem',
-              color: '#dc2626',
-              fontSize: '0.875rem',
-              marginBottom: '1.25rem'
-            }}>
-              ⚠️ {errorMsg}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            style={{
-              width: '100%',
-              padding: '0.875rem',
-              background: isSubmitting ? '#94a3b8' : '#2563eb',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 700,
-              fontSize: '1rem',
-              cursor: isSubmitting ? 'not-allowed' : 'pointer'
-            }}
-          >
-            {isSubmitting ? 'Mise à jour...' : 'Valider le nouveau mot de passe'}
-          </button>
-        </form>
+            <button type="submit" className="btn btn-primary btn-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Updating...' : 'Set New password'}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

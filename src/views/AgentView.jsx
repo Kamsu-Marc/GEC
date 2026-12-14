@@ -3,13 +3,14 @@ import { AuthContext } from '../context/AuthContext';
 import { DataContext } from '../context/DataContext';
 import { useCourriers } from '../hooks/useCourriers';
 import { supabase } from '../config/supabaseClient';
+import { statutLabel, statutClass, isLate } from '../utils/statuts';
+
 
 export const AgentView = () => {
   const { userProfile, activeSiteId, activeAgentId, getCurrentSessionOperator } = useContext(AuthContext);
   const { sites, services, typesCourrier, agents, responsables, showToast } = useContext(DataContext);
   const { courriers, addCourrier } = useCourriers();
 
-  // Form state
   const [selectedServiceIds, setSelectedServiceIds] = useState([]);
   const [objet, setObjet] = useState('');
   const [expediteur, setExpediteur] = useState('');
@@ -18,26 +19,20 @@ export const AgentView = () => {
   const [fichier, setFichier] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Filter / search state
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Active agent resolution
   const operator = getCurrentSessionOperator();
   const activeAgent = (userProfile && userProfile.role === 'agent' && userProfile.actif !== false)
     ? userProfile
     : (operator ? { id: operator.id, nom: operator.nom } : agents.find(a => a.id === activeAgentId));
 
-  // Active site services
   const siteServices = services.filter(s => s.siteId === activeSiteId && s.actif !== false);
 
-  // Courriers for active site
   const siteCourriers = courriers.filter(c => c.siteId === activeSiteId);
 
   const filteredCourriers = siteCourriers.filter(c => {
-    if (statusFilter === 'reçu' && c.statut !== 'reçu') return false;
-    if (statusFilter === 'distribué' && c.statut !== 'distribué') return false;
-    if (statusFilter === 'traité' && c.statut !== 'traité') return false;
+    if (statusFilter !== 'all' && c.statut !== statusFilter) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -60,19 +55,19 @@ export const AgentView = () => {
     e.preventDefault();
     const currentAgentId = activeAgent ? activeAgent.id : activeAgentId;
     if (!currentAgentId || !activeAgent) {
-      showToast('Enregistrement impossible : Aucun agent courrier actif sélectionné.', '🚫');
+      showToast('No agent is signed in.', '');
       return;
     }
     if (selectedServiceIds.length === 0) {
-      showToast('Veuillez cocher au moins un service destinataire.', '⚠️');
+      showToast('Please choose at least one department.', '');
       return;
     }
     if (!objet.trim()) {
-      showToast('Veuillez indiquer l\'objet du courrier.', '⚠️');
+      showToast('Please enter the subject.', '');
       return;
     }
     if (!expediteur.trim()) {
-      showToast('Veuillez indiquer l\'expéditeur du courrier.', '⚠️');
+      showToast('Please enter the sender.', '');
       return;
     }
 
@@ -104,16 +99,10 @@ export const AgentView = () => {
     if (!isoString) return '—';
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
     } catch (e) {
       return isoString;
     }
-  }
-
-  function isOverdue(isoString, statut) {
-    if (statut === 'traité') return false;
-    const diffHours = (new Date() - new Date(isoString)) / (1000 * 60 * 60);
-    return diffHours > 48;
   }
 
   async function handleViewFichier(fichierPath) {
@@ -123,7 +112,7 @@ export const AgentView = () => {
       .createSignedUrl(fichierPath, 60);
 
     if (error || !data?.signedUrl) {
-      showToast('Impossible d\'ouvrir le fichier joint.', '🚫');
+      showToast('Cannot open the file.', '');
       return;
     }
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
@@ -133,32 +122,31 @@ export const AgentView = () => {
     <div className="dashboard-view active">
       <div className="view-header">
         <div>
-          <h2>📬 Vue Agent Courrier — Saisie &amp; Distribution</h2>
-          <p className="view-subtitle">Enregistrement des nouveaux plis arrivants et remise en main propre contre décharge.</p>
+          <h2>Mail Agent</h2>
+          <p className="view-subtitle">Register incoming mail and deliver it to the departments.</p>
         </div>
       </div>
 
       <div className="grid-2col">
-        {/* Form panel */}
         <div className="card-panel">
-          <h3>📥 Nouveau Courrier Entrant</h3>
+          <h3>Register a mail</h3>
 
           {!activeAgent ? (
             <div className="alert-notice-banner">
-              ⚠️ Aucun agent connecté sur ce site. Veuillez vérifier la connexion du compte.
+              No agent is signed in.
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label>Agent Saisisseur :</label>
+                <label>Registered by:</label>
                 <input type="text" className="form-control" value={activeAgent.nom} disabled />
               </div>
 
               <div className="form-group">
-                <label>Services Destinataires (Multi-Services) *</label>
+                <label>Send to department(s) *</label>
                 <div className="multi-select-box">
                   {siteServices.length === 0 ? (
-                    <span className="text-muted" style={{ fontSize: '0.8rem' }}>Aucun service actif sur ce site</span>
+                    <span className="text-muted" style={{ fontSize: '0.92rem' }}>No active department on this site</span>
                   ) : (
                     siteServices.map(s => (
                       <label key={s.id} className="checkbox-pill">
@@ -175,33 +163,33 @@ export const AgentView = () => {
               </div>
 
               <div className="form-group">
-                <label htmlFor="agent-objet">Objet du courrier *</label>
+                <label htmlFor="agent-objet">Subject *</label>
                 <input
                   type="text"
                   id="agent-objet"
                   className="form-control"
                   value={objet}
                   onChange={(e) => setObjet(e.target.value)}
-                  placeholder="Ex: Demande de relevé, Facture N°..., Convocation..."
+                  placeholder="e.g. Invoice, request, letter"
                   required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="agent-expediteur">Expéditeur / Organisme *</label>
+                <label htmlFor="agent-expediteur">Sender *</label>
                 <input
                   type="text"
                   id="agent-expediteur"
                   className="form-control"
                   value={expediteur}
                   onChange={(e) => setExpediteur(e.target.value)}
-                  placeholder="Ex: URSSAF, Banque, Client..."
+                  placeholder="e.g. Tax office, bank, client"
                   required
                 />
               </div>
 
               <div className="form-group">
-                <label htmlFor="agent-type">Nature / Type du courrier *</label>
+                <label htmlFor="agent-type">Type of mail *</label>
                 <select
                   id="agent-type"
                   className="form-control"
@@ -215,19 +203,19 @@ export const AgentView = () => {
               </div>
 
               <div className="form-group">
-                <label htmlFor="agent-commentaire">Instruction / Commentaire</label>
+                <label htmlFor="agent-commentaire">Comments</label>
                 <textarea
                   id="agent-commentaire"
                   className="form-control"
                   rows="2"
                   value={commentaire}
                   onChange={(e) => setCommentaire(e.target.value)}
-                  placeholder="Remarques éventuelles..."
+                  placeholder="Remarks"
                 />
               </div>
 
               <div className="form-group">
-                <label>Numérisation (Optionnel)</label>
+                <label>Scan (optional)</label>
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -238,37 +226,36 @@ export const AgentView = () => {
               </div>
 
               <button type="submit" className="btn btn-primary btn-full">
-                📩 Enregistrer le Courrier
+                Register
               </button>
             </form>
           )}
         </div>
 
-        {/* Courriers table panel */}
         <div className="card-panel">
           <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3>Registre des Courriers du Site ({siteCourriers.length})</h3>
+            <h3>Mail register ({siteCourriers.length})</h3>
             <div className="filter-pills">
               <button
                 type="button"
                 className={`pill-filter ${statusFilter === 'all' ? 'active' : ''}`}
                 onClick={() => setStatusFilter('all')}
               >
-                Tous ({siteCourriers.length})
+                All ({siteCourriers.length})
               </button>
               <button
                 type="button"
-                className={`pill-filter ${statusFilter === 'reçu' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('reçu')}
+                className={`pill-filter ${statusFilter === 'recu' ? 'active' : ''}`}
+                onClick={() => setStatusFilter('recu')}
               >
-                À Distribuer
+                Not delivered
               </button>
               <button
                 type="button"
-                className={`pill-filter ${statusFilter === 'distribué' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('distribué')}
+                className={`pill-filter ${statusFilter === 'distribue' ? 'active' : ''}`}
+                onClick={() => setStatusFilter('distribue')}
               >
-                Distribués
+                Delivered
               </button>
             </div>
           </div>
@@ -277,7 +264,7 @@ export const AgentView = () => {
             <input
               type="text"
               className="form-control"
-              placeholder="🔎 Rechercher par cotation, expéditeur ou objet..."
+              placeholder="Search by code, sender or subject..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -287,25 +274,25 @@ export const AgentView = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Cotation</th>
-                  <th>Objet</th>
-                  <th>Expéditeur</th>
-                  <th>Services Destinataires</th>
-                  <th>Statut</th>
-                  <th>Fichier</th>
-                  <th>Accusé de Décharge</th>
+                  <th>Code</th>
+                  <th>Subject</th>
+                  <th>Sender</th>
+                  <th>Department(s)</th>
+                  <th>Status</th>
+                  <th>File</th>
+                  <th>Delivery</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredCourriers.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="empty-state">
-                      Aucun courrier enregistré sur ce site pour ce filtre.
+                      No mail found.
                     </td>
                   </tr>
                 ) : (
                   filteredCourriers.map(c => {
-                    const overdue = isOverdue(c.dateReception, c.statut);
+                    const overdue = isLate(c);
                     const attachedServices = services.filter(s => c.serviceIds.includes(s.id));
 
                     return (
@@ -313,7 +300,7 @@ export const AgentView = () => {
                         <td>
                           <strong>{c.cotation}</strong><br />
                           <small className="text-muted">{formatDateShort(c.dateReception)}</small>
-                          {overdue && <span className="status-pill status-recu" style={{ background: '#fef2f2', color: '#dc2626', display: 'block', width: 'fit-content', marginTop: '2px' }}>🚨 Retard &gt;48h</span>}
+                          {overdue && <span className="status-pill status-recu" style={{ background: '#ffffff', color: '#b3261e', display: 'block', width: 'fit-content', marginTop: '2px' }}>Late</span>}
                         </td>
                         <td>{c.objet || <span className="text-muted">—</span>}</td>
                         <td>{c.expediteur}</td>
@@ -323,8 +310,8 @@ export const AgentView = () => {
                           ))}
                         </td>
                         <td>
-                          <span className={`status-pill status-${c.statut === 'reçu' ? 'recu' : c.statut === 'distribué' ? 'distribue' : 'traite'}`}>
-                            ● {c.statut.toUpperCase()}
+                          <span className={`status-pill ${statutClass(c.statut)}`}>
+                            {statutLabel(c.statut)}
                           </span>
                         </td>
                         <td>
@@ -334,20 +321,20 @@ export const AgentView = () => {
                               className="btn btn-secondary btn-small"
                               onClick={() => handleViewFichier(c.fichier)}
                             >
-                              📎 Voir
+                              View
                             </button>
                           ) : (
-                            <span className="text-muted" style={{ fontSize: '0.8rem' }}>—</span>
+                            <span className="text-muted" style={{ fontSize: '0.92rem' }}>—</span>
                           )}
                         </td>
                         <td>
                           {c.estDecharge ? (
                             <div className="decharge-signature-notice">
-                              ✍️ Signé par <strong>{c.dechargeParNom}</strong><br />
+                              Signed by <strong>{c.dechargeParNom}</strong><br />
                               <small>{formatDateShort(c.dateDecharge)}</small>
                             </div>
                           ) : (
-                            <span className="text-muted" style={{ fontSize: '0.8rem' }}>En attente de remise</span>
+                            <span className="text-muted" style={{ fontSize: '0.92rem' }}>Not delivered yet</span>
                           )}
                         </td>
                       </tr>

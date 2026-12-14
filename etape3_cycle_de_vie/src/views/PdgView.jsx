@@ -1,0 +1,78 @@
+import React, { useContext } from 'react';
+import { DataContext } from '../context/DataContext';
+import { StatCard } from '../components/common/StatCard';
+import { isLate } from '../utils/statuts';
+
+export const PdgView = () => {
+  const { sites, services, agents, responsables, rafs, courriers } = useContext(DataContext);
+
+  const totalCourriers = courriers.length;
+  const overdueCourriers = courriers.filter(c => isLate(c)).length;
+
+  const totalUsers = agents.length + responsables.length + rafs.length;
+  const activeUsers = [
+    ...agents.filter(a => a.actif !== false),
+    ...responsables.filter(r => r.actif !== false),
+    ...rafs.filter(r => r.actif !== false)
+  ].length;
+
+  return (
+    <div className="dashboard-view active">
+      <div className="view-header">
+        <div>
+          <h2>Director General</h2>
+          <p className="view-subtitle">Mail activity of all sites.</p>
+        </div>
+      </div>
+
+      <div className="kpi-grid">
+        <StatCard label="Mail registered (all sites)" value={totalCourriers} />
+        <StatCard label="Late mail (over 48h)" value={overdueCourriers} type={overdueCourriers > 0 ? 'danger' : 'success'} />
+        <StatCard label="Sites" value={sites.length} />
+        <StatCard label="Active staff" value={`${activeUsers} / ${totalUsers}`} type="success" />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+        {sites.map(site => {
+          const siteCourriers = courriers.filter(c => c.siteId === site.id);
+          const siteServices = services.filter(s => s.siteId === site.id && s.actif !== false);
+          const siteAgents = agents.filter(a => a.siteId === site.id && a.actif !== false);
+          const siteResps = responsables.filter(r => r.siteId === site.id && r.actif !== false);
+          const siteRafs = rafs.filter(r => r.siteId === site.id && r.actif !== false);
+
+          const siteOverdue = siteCourriers.filter(c => isLate(c)).length;
+
+          return (
+            <div key={site.id} className="card-panel">
+              <h3>{site.nom}</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '1rem', fontSize: '0.9rem' }}>
+                <div className="stat-row">
+                  <span>Mail registered:</span>
+                  <strong>{siteCourriers.length}</strong>
+                </div>
+                <div className="stat-row">
+                  <span>Late:</span>
+                  <strong style={{ color: siteOverdue > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                    {siteOverdue}
+                  </strong>
+                </div>
+                <div className="stat-row">
+                  <span>Departments:</span>
+                  <strong>{siteServices.length}</strong>
+                </div>
+                <div className="stat-row">
+                  <span>Mail agents:</span>
+                  <strong>{siteAgents.length}</strong>
+                </div>
+                <div className="stat-row">
+                  <span>Managers:</span>
+                  <strong>{siteResps.length}</strong>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

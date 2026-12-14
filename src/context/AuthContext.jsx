@@ -13,7 +13,7 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
   const [authLoading, setAuthLoading] = useState(true);
 
   const [activeRole, setActiveRole] = useState('agent');
-  const [activeSiteId, setActiveSiteId] = useState('paris');
+  const [activeSiteId, setActiveSiteIdRaw] = useState('paris');
   const [activeAgentId, setActiveAgentId] = useState('agent-1');
   const [activeResponsableId, setActiveResponsableId] = useState('resp-1');
   const [activeRafId, setActiveRafId] = useState('raf-1');
@@ -22,7 +22,7 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
     if (!profile) return;
     if (profile.role) setActiveRole(profile.role);
     const siteId = profile.site_id || profile.siteId;
-    setActiveSiteId(siteId || null);
+    setActiveSiteIdRaw(siteId || null);
 
     if (profile.role === 'agent') {
       setActiveAgentId(profile.id);
@@ -32,6 +32,12 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
       setActiveRafId(profile.id);
     }
   }, []);
+
+  // Le site d'un compte connecte est fixe : il vient de son profil et ne peut pas etre change.
+  const setActiveSiteId = useCallback((id) => {
+    if (userProfile && userProfile.site_id) return;
+    setActiveSiteIdRaw(id);
+  }, [userProfile]);
 
   // Check initial session & subscribe to auth changes
   useEffect(() => {
@@ -58,6 +64,9 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
             setSession(initialSession);
             setUserProfile(userProfileData);
             applyUserProfile(userProfileData);
+            if (dataContext?.refetchAll) {
+              await dataContext.refetchAll();
+            }
           }
         } else if (isMounted) {
           setSession(null);
@@ -124,7 +133,14 @@ export const AuthProvider = ({ children, rafs: propRafs }) => {
     setUserProfile(userProfileData);
     applyUserProfile(userProfileData);
 
-    return { success: true, user: userProfileData };
+    // Recharge les vraies données maintenant que la session est authentifiée
+    // (sans ça, le premier chargement -avant connexion- échoue silencieusement
+    // en tant qu'utilisateur anonyme, et les données de démo restent affichées)
+    if (dataContext?.refetchAll) {
+      await dataContext.refetchAll();
+    }
+
+        return { success: true, user: userProfileData };
   };
 
   const logout = async () => {
