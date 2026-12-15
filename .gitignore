@@ -16,3 +16,17 @@ Supabase/supabase/.temp
 .env.keys
 .env.local
 .env.*.local
+# Livraisons et fichiers de travail
+etape*/
+dates_fix/
+interface_v2/
+correctif_site_fixe/
+src/src/
+src/supabase/
+src/todelete/
+Supabase/snippets/
+*.zip
+comptes_demo.sql
+node_modules/
+dist/
+.dist/
