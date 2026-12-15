@@ -45,3 +45,4 @@ comptes_demo.sql
 node_modules/
 dist/
 .dist/
+.env
