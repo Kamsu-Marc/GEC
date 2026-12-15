@@ -30,3 +30,18 @@ comptes_demo.sql
 node_modules/
 dist/
 .dist/
+.git_ancien/
+# Nettoyage
+etape*/
+dates_fix/
+interface_v2/
+correctif_site_fixe/
+src/src/
+src/supabase/
+src/todelete/
+Supabase/snippets/
+*.zip
+comptes_demo.sql
+node_modules/
+dist/
+.dist/
